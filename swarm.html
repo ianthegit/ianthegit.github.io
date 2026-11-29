@@ -1,0 +1,1812 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>FOREST SWARM — Motion Survival Shoot-Em-Up</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=JetBrains+Mono:wght@600;800&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #142615;
+      font-family: 'Fredoka', sans-serif;
+      touch-action: none;
+    }
+
+    #gameCanvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+      touch-action: none;
+    }
+
+    .mono {
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    /* Ambidextrous Bottom Fire Trigger */
+    #fireButton {
+      position: fixed;
+      bottom: max(20px, env(safe-area-inset-bottom, 20px));
+      left: 50%;
+      transform: translateX(-50%);
+      width: 72%;
+      max-width: 350px;
+      height: 76px;
+      border-radius: 9999px;
+      background: radial-gradient(circle at 50% 30%, rgba(239, 68, 68, 0.85), rgba(185, 28, 28, 0.92));
+      border: 3px solid rgba(254, 202, 202, 0.85);
+      box-shadow: 0 8px 25px rgba(220, 38, 38, 0.55), inset 0 2px 10px rgba(255, 255, 255, 0.45);
+      color: #fff;
+      font-size: 1.35rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      z-index: 30;
+      cursor: pointer;
+      transition: transform 0.06s ease, box-shadow 0.06s ease, background 0.1s ease;
+      backdrop-filter: blur(4px);
+    }
+
+    #fireButton:active, #fireButton.firing {
+      transform: translateX(-50%) scale(0.95);
+      background: radial-gradient(circle at 50% 30%, rgba(251, 146, 60, 0.95), rgba(220, 38, 38, 0.98));
+      box-shadow: 0 3px 15px rgba(251, 146, 60, 0.85), inset 0 2px 14px rgba(255, 255, 255, 0.75);
+    }
+
+    /* Custom Scrollbar for Start Modal on small screens */
+    .custom-scroll::-webkit-scrollbar {
+      width: 6px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: rgba(15, 23, 42, 0.4);
+      border-radius: 999px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: rgba(74, 222, 128, 0.5);
+      border-radius: 999px;
+    }
+
+    /* Subtle pulse animation */
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(74, 222, 128, 0.5); }
+      50% { box-shadow: 0 0 0 10px rgba(74, 222, 128, 0); }
+    }
+    .btn-pulse {
+      animation: pulseGlow 2s infinite;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Main Game Canvas -->
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- Top HUD Bar (Visible During Gameplay) -->
+  <div id="hudBar" class="hidden fixed top-0 left-0 right-0 z-20 p-3 sm:p-4 pointer-events-none flex flex-col gap-2">
+    <div class="max-w-3xl mx-auto w-full flex items-center justify-between gap-2 bg-slate-900/80 backdrop-blur-md border border-emerald-500/30 rounded-2xl px-3 py-2 shadow-xl">
+      
+      <!-- Health Bar -->
+      <div class="flex items-center gap-2 flex-1 min-w-0">
+        <span class="text-rose-400 font-bold text-sm sm:text-base shrink-0">HP</span>
+        <div class="w-full max-w-[140px] sm:max-w-[180px] h-4 bg-slate-800 rounded-full overflow-hidden border border-slate-700 p-0.5">
+          <div id="hpBarFill" class="h-full bg-gradient-to-r from-rose-500 to-emerald-400 rounded-full transition-all duration-150" style="width: 100%;"></div>
+        </div>
+        <span id="hpText" class="mono text-xs sm:text-sm font-extrabold text-white shrink-0">100</span>
+      </div>
+
+      <!-- Score & Timer -->
+      <div class="flex items-center gap-3 sm:gap-5 shrink-0">
+        <div class="text-center">
+          <div class="text-[10px] uppercase tracking-wider text-emerald-300/80 leading-none">Score</div>
+          <div id="scoreText" class="mono text-sm sm:text-lg font-extrabold text-amber-300 leading-tight">0</div>
+        </div>
+        <div class="text-center">
+          <div class="text-[10px] uppercase tracking-wider text-emerald-300/80 leading-none">Time</div>
+          <div id="timerText" class="mono text-sm sm:text-lg font-extrabold text-white leading-tight">00:00</div>
+        </div>
+      </div>
+
+      <!-- Utility Controls (Interactive) -->
+      <div class="flex items-center gap-1.5 pointer-events-auto shrink-0">
+        <button id="recalibrateBtn" title="Recalibrate Phone Tilt" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-emerald-300 border border-slate-700 transition">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 sm:w-5 sm:h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+            <path d="M3 3v5h5"/>
+          </svg>
+        </button>
+        <button id="joystickToggleBtn" title="Toggle Virtual Thumbstick" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-sky-300 border border-slate-700 transition">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 sm:w-5 sm:h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="9"/>
+            <circle cx="12" cy="12" r="3"/>
+          </svg>
+        </button>
+        <button id="muteBtn" title="Toggle Sound" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-amber-300 border border-slate-700 transition">
+          <svg id="soundOnIcon" xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 sm:w-5 sm:h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
+          </svg>
+          <svg id="soundOffIcon" xmlns="http://www.w3.org/2000/svg" class="hidden w-4 h-4 sm:w-5 sm:h-5 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+            <line x1="23" y1="9" x2="17" y2="15"/>
+            <line x1="17" y1="9" x2="23" y2="15"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Subtle Status Toast (e.g. Tilt Calibrated) -->
+    <div id="toastBanner" class="mx-auto px-3 py-1 rounded-full bg-emerald-950/90 border border-emerald-400/40 text-emerald-200 text-xs font-medium opacity-0 transition-opacity duration-300">
+      Tilt Calibrated!
+    </div>
+  </div>
+
+  <!-- Optional Virtual Joystick Zone (Left side when toggled on) -->
+  <div id="virtualStickZone" class="hidden fixed bottom-28 left-6 w-28 h-28 rounded-full bg-slate-900/45 border-2 border-white/25 backdrop-blur-xs z-25 flex items-center justify-center">
+    <div id="virtualStickKnob" class="w-11 h-11 rounded-full bg-emerald-400/80 border-2 border-white shadow-lg pointer-events-none"></div>
+  </div>
+
+  <!-- Ambidextrous Bottom Center Fire Laser Button -->
+  <button id="fireButton" class="hidden" aria-label="Fire Infinite Laser">
+    <svg xmlns="http://www.w3.org/2000/svg" class="w-7 h-7 text-amber-200" viewBox="0 0 24 24" fill="currentColor">
+      <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/>
+    </svg>
+    <span>FIRE LASER</span>
+  </button>
+
+  <!-- Start / Setup Overlay -->
+  <div id="startOverlay" class="fixed inset-0 z-40 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="bg-slate-900 border-2 border-emerald-500/40 rounded-3xl max-w-md w-full max-h-[92vh] overflow-y-auto custom-scroll p-5 sm:p-6 shadow-2xl text-white">
+      
+      <!-- Title Header -->
+      <div class="text-center mb-4">
+        <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 text-xs font-semibold tracking-wider uppercase mb-2">
+          <span>🌲 Infinite Forest Arcade</span>
+        </div>
+        <h1 class="text-3xl sm:text-4xl font-bold tracking-tight bg-gradient-to-r from-emerald-300 via-lime-200 to-amber-300 bg-clip-text text-transparent">
+          FOREST SWARM
+        </h1>
+        <p class="text-slate-300 text-xs sm:text-sm mt-1">
+          Tilt your phone to weave through the woods. Blast endless foes before they punch &amp; bite!
+        </p>
+      </div>
+
+      <!-- Face Roster Preview Strip -->
+      <div class="bg-slate-950/70 rounded-2xl p-3 border border-slate-800 mb-4">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-xs font-semibold text-emerald-300 uppercase tracking-wider">Active Foe Faces (10)</span>
+          <span id="faceStatusBadge" class="text-[11px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-300">Default Cartoon Squad</span>
+        </div>
+        <div id="facePreviewGrid" class="grid grid-cols-5 gap-2 justify-items-center">
+          <!-- Populated dynamically with canvas thumbnails -->
+        </div>
+      </div>
+
+      <!-- GitHub Custom Faces Loader -->
+      <div class="bg-slate-800/60 rounded-2xl p-3.5 border border-slate-700/80 mb-4 space-y-2.5">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold text-white flex items-center gap-1.5">
+            <svg class="w-4 h-4 text-emerald-400" viewBox="0 0 24 24" fill="currentColor"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z"/></svg>
+            Load Friends' Faces from GitHub
+          </span>
+          <span class="text-[10px] text-slate-400">1.jpeg .. 10.jpeg</span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <div>
+            <label class="block text-[10px] text-slate-400 uppercase mb-0.5">GitHub Repo (user/repo)</label>
+            <input id="ghRepoInput" type="text" placeholder="username/friends-repo" class="w-full px-2.5 py-1.5 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-400" />
+          </div>
+          <div>
+            <label class="block text-[10px] text-slate-400 uppercase mb-0.5">Folder Path (optional)</label>
+            <input id="ghFolderInput" type="text" placeholder="e.g. faces (or leave blank)" class="w-full px-2.5 py-1.5 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-400" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2">
+          <div>
+            <label class="block text-[10px] text-slate-400 uppercase mb-0.5">Branch</label>
+            <input id="ghBranchInput" type="text" value="main" class="w-full px-2.5 py-1.5 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white focus:outline-none focus:border-emerald-400" />
+          </div>
+          <div>
+            <label class="block text-[10px] text-slate-400 uppercase mb-0.5">Extension</label>
+            <select id="ghExtInput" class="w-full px-2 py-1.5 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white focus:outline-none focus:border-emerald-400">
+              <option value="jpeg" selected>.jpeg</option>
+              <option value="jpg">.jpg</option>
+              <option value="png">.png</option>
+            </select>
+          </div>
+          <div class="flex items-end">
+            <button id="loadGithubBtn" type="button" class="w-full py-1.5 px-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white font-semibold text-xs transition shadow">
+              Load Faces
+            </button>
+          </div>
+        </div>
+
+        <!-- Local File Upload Alternative -->
+        <div class="pt-1 border-t border-slate-700/70 flex items-center justify-between gap-2">
+          <span class="text-[11px] text-slate-400">Or pick photos from device:</span>
+          <label class="cursor-pointer px-2.5 py-1 rounded-lg bg-slate-700 hover:bg-slate-600 text-[11px] font-medium text-emerald-200 transition">
+            Choose Photos
+            <input id="localFilesInput" type="file" multiple accept="image/*" class="hidden" />
+          </label>
+        </div>
+
+        <div id="loaderFeedback" class="text-[11px] text-amber-300 hidden"></div>
+      </div>
+
+      <!-- Controls Quick Guide -->
+      <div class="grid grid-cols-2 gap-2 text-[11px] text-slate-300 bg-slate-950/50 rounded-2xl p-2.5 border border-slate-800/80 mb-4">
+        <div class="flex items-center gap-2">
+          <span class="text-base">📱</span>
+          <span><b>Move:</b> Tilt phone (or WASD / Arrows)</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <span class="text-base">⚡</span>
+          <span><b>Shoot:</b> Hold bottom button (or Space)</span>
+        </div>
+      </div>
+
+      <!-- Primary Start Button -->
+      <button id="startGameBtn" class="btn-pulse w-full py-3.5 rounded-2xl bg-gradient-to-r from-emerald-500 to-lime-500 hover:from-emerald-400 hover:to-lime-400 active:scale-98 text-slate-950 font-extrabold text-lg tracking-wide shadow-lg shadow-emerald-500/30 transition cursor-pointer">
+        START GAME
+      </button>
+    </div>
+  </div>
+
+  <!-- Game Over Overlay -->
+  <div id="gameOverOverlay" class="hidden fixed inset-0 z-40 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="bg-slate-900 border-2 border-rose-500/50 rounded-3xl max-w-sm w-full p-6 text-center shadow-2xl text-white">
+      <div class="w-16 h-16 mx-auto mb-3 rounded-full bg-rose-500/20 border border-rose-500/40 flex items-center justify-center text-3xl">
+        💥
+      </div>
+      <h2 class="text-3xl font-extrabold text-rose-400 tracking-tight">SWARMED!</h2>
+      <p class="text-slate-300 text-sm mt-1">Your friends punched and bit their way through!</p>
+
+      <div class="grid grid-cols-3 gap-2 my-5 bg-slate-950/80 p-3.5 rounded-2xl border border-slate-800">
+        <div>
+          <div class="text-[10px] uppercase text-slate-400">Score</div>
+          <div id="finalScore" class="mono text-xl font-extrabold text-amber-300">0</div>
+        </div>
+        <div>
+          <div class="text-[10px] uppercase text-slate-400">Foes Zapped</div>
+          <div id="finalKills" class="mono text-xl font-extrabold text-emerald-400">0</div>
+        </div>
+        <div>
+          <div class="text-[10px] uppercase text-slate-400">Survived</div>
+          <div id="finalTime" class="mono text-xl font-extrabold text-sky-300">00:00</div>
+        </div>
+      </div>
+
+      <div class="space-y-2.5">
+        <button id="playAgainBtn" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-emerald-500 to-lime-500 hover:from-emerald-400 hover:to-lime-400 active:scale-98 text-slate-950 font-extrabold text-lg shadow-lg transition cursor-pointer">
+          PLAY AGAIN
+        </button>
+        <button id="changeFacesBtn" class="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-xs transition cursor-pointer">
+          Change GitHub Faces / Settings
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * FOREST SWARM - Single-File Survival Shoot-Em-Up
+     * Features:
+     * - GitHub raw image loader (1..10) + Local file uploader + 10 procedural cartoon faces
+     * - Mobile DeviceOrientation tilt controls with iOS permission & zero-angle calibration
+     * - Desktop WASD/Arrow + Spacebar fallback & optional virtual thumbstick
+     * - Deterministic infinite forest biome with tree trunks (collision) & translucent canopies
+     * - Infinite auto-aiming laser bolts via ambidextrous bottom center trigger
+     * - Melee Punch & Bite enemies with comic text popups, knockback, and Web Audio synthesis
+     */
+
+    // =========================================================================
+    // 1. AUDIO SYNTHESIZER (Web Audio API - Zero external assets required)
+    // =========================================================================
+    class SoundFX {
+      constructor() {
+        this.ctx = null;
+        this.muted = false;
+      }
+
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) {
+            this.ctx = new AudioCtx();
+          }
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume().catch(() => {});
+        }
+      }
+
+      toggleMute() {
+        this.muted = !this.muted;
+        return this.muted;
+      }
+
+      playLaser() {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(920 + Math.random() * 140, now);
+        osc.frequency.exponentialRampToValueAtTime(180, now + 0.11);
+
+        gain.gain.setValueAtTime(0.11, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.12);
+      }
+
+      playHit() {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(260, now);
+        osc.frequency.exponentialRampToValueAtTime(90, now + 0.07);
+
+        gain.gain.setValueAtTime(0.12, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.08);
+      }
+
+      playPop() {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(320, now);
+        osc.frequency.exponentialRampToValueAtTime(680, now + 0.09);
+        osc.frequency.exponentialRampToValueAtTime(120, now + 0.18);
+
+        gain.gain.setValueAtTime(0.18, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.19);
+      }
+
+      playBitePunch() {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        // Low thud + crunch
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'square';
+        osc.frequency.setValueAtTime(150, now);
+        osc.frequency.exponentialRampToValueAtTime(42, now + 0.18);
+
+        gain.gain.setValueAtTime(0.22, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.19);
+      }
+    }
+
+    const sfx = new SoundFX();
+
+    // =========================================================================
+    // 2. FACE MANAGER (10 Default Cartoon Faces + GitHub Loader + Local Files)
+    // =========================================================================
+    const faceSprites = new Array(10).fill(null);
+
+    function createDefaultCartoonFace(index) {
+      const size = 128;
+      const c = document.createElement('canvas');
+      c.width = size;
+      c.height = size;
+      const ctx = c.getContext('2d');
+
+      const skinTones = [
+        '#FFDBAC', '#F1C27D', '#E0AC69', '#C68642', '#8D5524',
+        '#FAD7A0', '#F5CBA7', '#EDBB99', '#D2B48C', '#A0522D'
+      ];
+      const hairColors = [
+        '#2C1B18', '#B7410E', '#D4AF37', '#4A2C2A', '#1C1C1C',
+        '#8B0000', '#5D4037', '#E6BE8A', '#3E2723', '#6A1B9A'
+      ];
+
+      const skin = skinTones[index % skinTones.length];
+      const hair = hairColors[(index * 3) % hairColors.length];
+
+      // Background circle
+      ctx.fillStyle = skin;
+      ctx.beginPath();
+      ctx.arc(size / 2, size / 2, size / 2, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Hair styles
+      ctx.fillStyle = hair;
+      if (index % 3 === 0) {
+        // Spiky hair
+        ctx.beginPath();
+        ctx.moveTo(10, 48);
+        for (let x = 15; x <= 115; x += 20) {
+          ctx.lineTo(x + 10, 8);
+          ctx.lineTo(x + 20, 44);
+        }
+        ctx.closePath();
+        ctx.fill();
+      } else if (index % 3 === 1) {
+        // Bowl / Afro top
+        ctx.beginPath();
+        ctx.arc(64, 34, 52, Math.PI, 0);
+        ctx.fill();
+      } else {
+        // Side part
+        ctx.beginPath();
+        ctx.ellipse(64, 24, 54, 26, -0.12, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Angry/Goofy Eyebrows
+      ctx.strokeStyle = '#1E1B18';
+      ctx.lineWidth = 6;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(30, 46);
+      ctx.lineTo(52, 54);
+      ctx.moveTo(98, 46);
+      ctx.lineTo(76, 54);
+      ctx.stroke();
+
+      // Eyes
+      ctx.fillStyle = '#FFFFFF';
+      ctx.beginPath();
+      ctx.arc(43, 62, 11, 0, Math.PI * 2);
+      ctx.arc(85, 62, 11, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#111827';
+      const pupilOffset = (index % 2 === 0) ? 2 : -2;
+      ctx.beginPath();
+      ctx.arc(43 + pupilOffset, 63, 5, 0, Math.PI * 2);
+      ctx.arc(85 - pupilOffset, 63, 5, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Nose
+      ctx.strokeStyle = 'rgba(0,0,0,0.3)';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(64, 74, 6, 0.2, Math.PI - 0.2);
+      ctx.stroke();
+
+      // Chomp / Silly Mouth with Teeth
+      ctx.fillStyle = '#7F1D1D';
+      ctx.beginPath();
+      ctx.arc(64, 92, 20, 0, Math.PI);
+      ctx.closePath();
+      ctx.fill();
+
+      // Little chomping teeth
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(52, 92, 8, 7);
+      ctx.fillRect(68, 92, 8, 7);
+
+      return c;
+    }
+
+    function cropImageToCircleCanvas(img) {
+      const size = 128;
+      const c = document.createElement('canvas');
+      c.width = size;
+      c.height = size;
+      const ctx = c.getContext('2d');
+
+      const minDim = Math.min(img.naturalWidth || img.width, img.naturalHeight || img.height);
+      const sx = ((img.naturalWidth || img.width) - minDim) / 2;
+      const sy = ((img.naturalHeight || img.height) - minDim) / 2;
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(size / 2, size / 2, size / 2, 0, Math.PI * 2);
+      ctx.closePath();
+      ctx.clip();
+      ctx.drawImage(img, sx, sy, minDim, minDim, 0, 0, size, size);
+      ctx.restore();
+      return c;
+    }
+
+    function initDefaultFaces() {
+      for (let i = 0; i < 10; i++) {
+        faceSprites[i] = createDefaultCartoonFace(i);
+      }
+      renderFacePreviewGrid();
+    }
+
+    function renderFacePreviewGrid() {
+      const grid = document.getElementById('facePreviewGrid');
+      grid.innerHTML = '';
+      for (let i = 0; i < 10; i++) {
+        const wrapper = document.createElement('div');
+        wrapper.className = 'relative w-10 h-10 sm:w-11 sm:h-11 rounded-full overflow-hidden border-2 border-emerald-400/60 bg-slate-800 shadow';
+        const thumb = document.createElement('canvas');
+        thumb.width = 64;
+        thumb.height = 64;
+        thumb.className = 'w-full h-full object-cover';
+        const tctx = thumb.getContext('2d');
+        tctx.drawImage(faceSprites[i], 0, 0, 64, 64);
+
+        const numTag = document.createElement('span');
+        numTag.textContent = i + 1;
+        numTag.className = 'absolute bottom-0 right-0 bg-slate-950/85 text-[9px] font-bold text-emerald-300 px-1 rounded-tl';
+
+        wrapper.appendChild(thumb);
+        wrapper.appendChild(numTag);
+        grid.appendChild(wrapper);
+      }
+    }
+
+    // Load 1..10 from GitHub Raw URL
+    async function loadFacesFromGitHub() {
+      const repoRaw = document.getElementById('ghRepoInput').value.trim().replace(/^https?:\/\/github\.com\//i, '').replace(/\/$/, '');
+      const folderRaw = document.getElementById('ghFolderInput').value.trim().replace(/^\/+|\/+$/g, '');
+      const branch = document.getElementById('ghBranchInput').value.trim() || 'main';
+      const ext = document.getElementById('ghExtInput').value || 'jpeg';
+      const feedback = document.getElementById('loaderFeedback');
+      const badge = document.getElementById('faceStatusBadge');
+
+      if (!repoRaw || !repoRaw.includes('/')) {
+        feedback.textContent = 'Please enter a valid GitHub repo as username/repo.';
+        feedback.classList.remove('hidden');
+        return;
+      }
+
+      feedback.textContent = 'Fetching 1.' + ext + ' through 10.' + ext + ' from GitHub...';
+      feedback.classList.remove('hidden');
+
+      let loadedCount = 0;
+      const promises = [];
+
+      for (let i = 1; i <= 10; i++) {
+        const pathPart = folderRaw ? `${folderRaw}/${i}.${ext}` : `${i}.${ext}`;
+        const url = `https://raw.githubusercontent.com/${repoRaw}/${branch}/${pathPart}?t=${Date.now()}`;
+
+        const p = new Promise((resolve) => {
+          const img = new Image();
+          img.crossOrigin = 'anonymous';
+          img.onload = () => {
+            try {
+              faceSprites[i - 1] = cropImageToCircleCanvas(img);
+              loadedCount++;
+            } catch (e) {
+              // Fallback remains if canvas tainted
+            }
+            resolve();
+          };
+          img.onerror = () => {
+            // Keep default cartoon face for missing index
+            resolve();
+          };
+          img.src = url;
+        });
+        promises.push(p);
+      }
+
+      await Promise.all(promises);
+      renderFacePreviewGrid();
+
+      if (loadedCount > 0) {
+        feedback.textContent = `Loaded ${loadedCount}/10 custom faces from GitHub!`;
+        badge.textContent = `${loadedCount}/10 GitHub Faces`;
+        badge.className = 'text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30';
+      } else {
+        feedback.textContent = `Could not load images from that path/branch (check public repo & filenames 1.${ext}–10.${ext}). Using cartoon squad!`;
+        badge.textContent = 'Default Cartoon Squad';
+      }
+    }
+
+    // Load local files selected from phone/desktop
+    function handleLocalFilesUpload(event) {
+      const files = Array.from(event.target.files || []).slice(0, 10);
+      if (!files.length) return;
+
+      const feedback = document.getElementById('loaderFeedback');
+      const badge = document.getElementById('faceStatusBadge');
+      let loaded = 0;
+
+      files.forEach((file, idx) => {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          const img = new Image();
+          img.onload = () => {
+            faceSprites[idx] = cropImageToCircleCanvas(img);
+            loaded++;
+            if (loaded === files.length) {
+              renderFacePreviewGrid();
+              feedback.textContent = `Loaded ${loaded} local photo(s) into enemy roster!`;
+              feedback.classList.remove('hidden');
+              badge.textContent = `${loaded}/10 Local Photos`;
+              badge.className = 'text-[11px] px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-300 border border-sky-400/30';
+            }
+          };
+          img.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    document.getElementById('loadGithubBtn').addEventListener('click', loadFacesFromGitHub);
+    document.getElementById('localFilesInput').addEventListener('change', handleLocalFilesUpload);
+
+    // =========================================================================
+    // 3. MOTION CONTROLS (DeviceOrientation + Calibration + Keyboard/Joystick)
+    // =========================================================================
+    const inputState = {
+      // Motion sensor raw & baseline
+      rawBeta: null,
+      rawGamma: null,
+      baseBeta: 45, // comfortable default phone hold angle
+      baseGamma: 0,
+      hasMotionData: false,
+      needsCalibration: false,
+
+      // Keyboard state
+      keys: {},
+
+      // Virtual joystick vector (-1 to 1)
+      stickActive: false,
+      stickX: 0,
+      stickY: 0,
+
+      // Firing state
+      isFiring: false
+    };
+
+    function handleDeviceOrientation(event) {
+      if (event.beta === null || event.gamma === null) return;
+      inputState.rawBeta = event.beta;
+      inputState.rawGamma = event.gamma;
+      inputState.hasMotionData = true;
+
+      if (inputState.needsCalibration) {
+        calibrateTilt();
+        inputState.needsCalibration = false;
+      }
+    }
+
+    function calibrateTilt() {
+      if (inputState.rawBeta !== null && inputState.rawGamma !== null) {
+        inputState.baseBeta = inputState.rawBeta;
+        inputState.baseGamma = inputState.rawGamma;
+        showToast('Tilt angle calibrated!');
+      } else {
+        inputState.needsCalibration = true;
+        showToast('Using tilt/keyboard controls');
+      }
+    }
+
+    async function requestMotionPermissionAndBind() {
+      if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+        try {
+          const response = await DeviceOrientationEvent.requestPermission();
+          if (response === 'granted') {
+            window.addEventListener('deviceorientation', handleDeviceOrientation);
+            inputState.needsCalibration = true;
+          }
+        } catch (err) {
+          console.warn('Motion permission declined or unavailable:', err);
+        }
+      } else if (typeof DeviceOrientationEvent !== 'undefined') {
+        window.addEventListener('deviceorientation', handleDeviceOrientation);
+        inputState.needsCalibration = true;
+      }
+    }
+
+    // Keyboard Listeners (Desktop Fallback)
+    window.addEventListener('keydown', (e) => {
+      inputState.keys[e.code] = true;
+      if (e.code === 'Space') {
+        inputState.isFiring = true;
+        document.getElementById('fireButton').classList.add('firing');
+      }
+    });
+
+    window.addEventListener('keyup', (e) => {
+      inputState.keys[e.code] = false;
+      if (e.code === 'Space') {
+        inputState.isFiring = false;
+        document.getElementById('fireButton').classList.remove('firing');
+      }
+    });
+
+    // Bottom Center Ambidextrous Fire Button Listeners
+    const fireBtn = document.getElementById('fireButton');
+    const startFiring = (e) => {
+      e.preventDefault();
+      sfx.init();
+      inputState.isFiring = true;
+      fireBtn.classList.add('firing');
+    };
+    const stopFiring = (e) => {
+      if (e) e.preventDefault();
+      inputState.isFiring = false;
+      fireBtn.classList.remove('firing');
+    };
+
+    fireBtn.addEventListener('pointerdown', startFiring);
+    window.addEventListener('pointerup', stopFiring);
+    window.addEventListener('pointercancel', stopFiring);
+
+    // Virtual Thumbstick Setup (Optional Toggle)
+    const stickZone = document.getElementById('virtualStickZone');
+    const stickKnob = document.getElementById('virtualStickKnob');
+    let stickPointerId = null;
+
+    stickZone.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      stickPointerId = e.pointerId;
+      stickZone.setPointerCapture(e.pointerId);
+      inputState.stickActive = true;
+      updateStickPosition(e);
+    });
+
+    stickZone.addEventListener('pointermove', (e) => {
+      if (e.pointerId !== stickPointerId) return;
+      updateStickPosition(e);
+    });
+
+    const resetStick = (e) => {
+      if (e.pointerId !== stickPointerId) return;
+      stickPointerId = null;
+      inputState.stickActive = false;
+      inputState.stickX = 0;
+      inputState.stickY = 0;
+      stickKnob.style.transform = `translate(0px, 0px)`;
+    };
+
+    stickZone.addEventListener('pointerup', resetStick);
+    stickZone.addEventListener('pointercancel', resetStick);
+
+    function updateStickPosition(e) {
+      const rect = stickZone.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      const maxRadius = rect.width / 2 - 14;
+
+      let dx = e.clientX - cx;
+      let dy = e.clientY - cy;
+      const dist = Math.hypot(dx, dy);
+
+      if (dist > maxRadius) {
+        dx = (dx / dist) * maxRadius;
+        dy = (dy / dist) * maxRadius;
+      }
+
+      stickKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+      inputState.stickX = dx / maxRadius;
+      inputState.stickY = dy / maxRadius;
+    }
+
+    function getMovementVector() {
+      let vx = 0;
+      let vy = 0;
+
+      // 1. Phone Tilt Input
+      if (inputState.hasMotionData && inputState.rawBeta !== null && inputState.rawGamma !== null) {
+        const dGamma = inputState.rawGamma - inputState.baseGamma; // Left/Right tilt
+        const dBeta = inputState.rawBeta - inputState.baseBeta;    // Forward/Back tilt
+
+        const deadzone = 3.5; // degrees
+        const maxTilt = 24.0; // degrees for full speed
+
+        if (Math.abs(dGamma) > deadzone) {
+          const sign = Math.sign(dGamma);
+          vx += sign * Math.min(1, (Math.abs(dGamma) - deadzone) / (maxTilt - deadzone));
+        }
+        if (Math.abs(dBeta) > deadzone) {
+          const sign = Math.sign(dBeta);
+          vy += sign * Math.min(1, (Math.abs(dBeta) - deadzone) / (maxTilt - deadzone));
+        }
+      }
+
+      // 2. Keyboard Input (WASD / Arrows)
+      if (inputState.keys['ArrowLeft'] || inputState.keys['KeyA']) vx -= 1;
+      if (inputState.keys['ArrowRight'] || inputState.keys['KeyD']) vx += 1;
+      if (inputState.keys['ArrowUp'] || inputState.keys['KeyW']) vy -= 1;
+      if (inputState.keys['ArrowDown'] || inputState.keys['KeyS']) vy += 1;
+
+      // 3. Virtual Thumbstick Input
+      if (inputState.stickActive) {
+        vx += inputState.stickX;
+        vy += inputState.stickY;
+      }
+
+      // Clamp magnitude to 1.0
+      const mag = Math.hypot(vx, vy);
+      if (mag > 1) {
+        vx /= mag;
+        vy /= mag;
+      }
+
+      return { x: vx, y: vy };
+    }
+
+    // =========================================================================
+    // 4. INFINITE PROCEDURAL FOREST GENERATION (Deterministic Grid Chunks)
+    // =========================================================================
+    const CELL_SIZE = 240; // World units per forest grid cell
+
+    // Fast deterministic hash for (cx, cy) cell coordinates
+    function cellHash(cx, cy, salt = 0) {
+      let h = (cx * 374761393 + cy * 668265263 + salt * 1442695041) | 0;
+      h = Math.imul(h ^ (h >>> 13), 1274126177);
+      return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+    }
+
+    const chunkCache = new Map();
+
+    function getForestCellObjects(cx, cy) {
+      const key = `${cx},${cy}`;
+      if (chunkCache.has(key)) return chunkCache.get(key);
+
+      const objects = {
+        trees: [],
+        decor: []
+      };
+
+      // Keep spawn clearing safe near (0,0)
+      const isSpawnClearing = Math.abs(cx) <= 1 && Math.abs(cy) <= 1;
+
+      // Ground flowers, grass tufts, pebbles
+      const decorCount = 3 + Math.floor(cellHash(cx, cy, 1) * 4);
+      for (let i = 0; i < decorCount; i++) {
+        const rx = cx * CELL_SIZE + cellHash(cx, cy, 10 + i * 3) * CELL_SIZE;
+        const ry = cy * CELL_SIZE + cellHash(cx, cy, 11 + i * 3) * CELL_SIZE;
+        const kindRand = cellHash(cx, cy, 12 + i * 3);
+        const type = kindRand < 0.45 ? 'grass' : (kindRand < 0.8 ? 'flower' : 'rock');
+        const flowerColors = ['#FDE047', '#F472B6', '#38BDF8', '#FFFFFF'];
+        objects.decor.push({
+          x: rx,
+          y: ry,
+          type,
+          color: flowerColors[Math.floor(cellHash(cx, cy, 99 + i) * flowerColors.length)],
+          scale: 0.7 + cellHash(cx, cy, 50 + i) * 0.6
+        });
+      }
+
+      // Trees (with solid trunks and lush canopies)
+      if (!isSpawnClearing) {
+        const treeRoll = cellHash(cx, cy, 2);
+        const treeCount = treeRoll < 0.25 ? 0 : (treeRoll < 0.78 ? 1 : 2);
+
+        for (let t = 0; t < treeCount; t++) {
+          const tx = cx * CELL_SIZE + 45 + cellHash(cx, cy, 20 + t * 5) * (CELL_SIZE - 90);
+          const ty = cy * CELL_SIZE + 45 + cellHash(cx, cy, 21 + t * 5) * (CELL_SIZE - 90);
+          const trunkRadius = 15 + cellHash(cx, cy, 22 + t * 5) * 8;
+          const canopyRadius = trunkRadius * (3.1 + cellHash(cx, cy, 23 + t * 5) * 0.8);
+          const isPine = cellHash(cx, cy, 24 + t * 5) > 0.45;
+          const shadeVariant = Math.floor(cellHash(cx, cy, 25 + t * 5) * 3);
+
+          objects.trees.push({
+            x: tx,
+            y: ty,
+            trunkRadius,
+            canopyRadius,
+            isPine,
+            shadeVariant
+          });
+        }
+      }
+
+      // Prevent unbounded memory if player walks miles away
+      if (chunkCache.size > 400) {
+        const firstKey = chunkCache.keys().next().value;
+        chunkCache.delete(firstKey);
+      }
+
+      chunkCache.set(key, objects);
+      return objects;
+    }
+
+    function getNearbyTrees(worldX, worldY, radius) {
+      const minCx = Math.floor((worldX - radius) / CELL_SIZE);
+      const maxCx = Math.floor((worldX + radius) / CELL_SIZE);
+      const minCy = Math.floor((worldY - radius) / CELL_SIZE);
+      const maxCy = Math.floor((worldY + radius) / CELL_SIZE);
+
+      const trees = [];
+      for (let cy = minCy; cy <= maxCy; cy++) {
+        for (let cx = minCx; cx <= maxCx; cx++) {
+          const cell = getForestCellObjects(cx, cy);
+          for (let i = 0; i < cell.trees.length; i++) {
+            trees.push(cell.trees[i]);
+          }
+        }
+      }
+      return trees;
+    }
+
+    // =========================================================================
+    // 5. GAME ENGINE STATE & LOOP
+    // =========================================================================
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+
+    let width = window.innerWidth;
+    let height = window.innerHeight;
+
+    function resizeCanvas() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      width = window.innerWidth;
+      height = window.innerHeight;
+      canvas.width = width * dpr;
+      canvas.height = height * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    const game = {
+      running: false,
+      lastTime: 0,
+      elapsedTime: 0,
+      score: 0,
+      kills: 0,
+      shakeTimer: 0,
+      shakeIntensity: 0,
+
+      player: {
+        x: 0,
+        y: 0,
+        radius: 22,
+        speed: 275,
+        hp: 100,
+        maxHp: 100,
+        facingAngle: -Math.PI / 2,
+        walkPhase: 0,
+        fireCooldown: 0,
+        fireRate: 0.13, // Rapid infinite laser fire!
+        invulnTimer: 0,
+        muzzleFlash: 0
+      },
+
+      lasers: [],
+      enemies: [],
+      particles: [],
+      floatingTexts: [],
+      spawnTimer: 0,
+      lockedTarget: null
+    };
+
+    function resetGame() {
+      game.elapsedTime = 0;
+      game.score = 0;
+      game.kills = 0;
+      game.shakeTimer = 0;
+      game.shakeIntensity = 0;
+
+      game.player.x = 0;
+      game.player.y = 0;
+      game.player.hp = 100;
+      game.player.facingAngle = -Math.PI / 2;
+      game.player.fireCooldown = 0;
+      game.player.invulnTimer = 0;
+      game.player.muzzleFlash = 0;
+
+      game.lasers = [];
+      game.enemies = [];
+      game.particles = [];
+      game.floatingTexts = [];
+      game.spawnTimer = 0.5;
+      game.lockedTarget = null;
+
+      updateHUD();
+    }
+
+    function spawnEnemy() {
+      // Spawn just outside the visible viewport ring
+      const spawnDist = Math.hypot(width, height) * 0.56 + 60;
+      const angle = Math.random() * Math.PI * 2;
+      const ex = game.player.x + Math.cos(angle) * spawnDist;
+      const ey = game.player.y + Math.sin(angle) * spawnDist;
+
+      // Difficulty scaling over time
+      const difficulty = 1 + game.elapsedTime / 45;
+      const faceIndex = Math.floor(Math.random() * 10);
+      const baseSpeed = 115 + Math.random() * 45 + Math.min(95, game.elapsedTime * 1.1);
+      const maxHp = Math.round(30 + Math.min(70, game.elapsedTime * 0.75));
+
+      game.enemies.push({
+        x: ex,
+        y: ey,
+        vx: 0,
+        vy: 0,
+        radius: 26,
+        speed: baseSpeed,
+        hp: maxHp,
+        maxHp: maxHp,
+        faceIndex,
+        bobPhase: Math.random() * Math.PI * 2,
+        attackCooldown: 0,
+        lungeTimer: 0,
+        hitFlash: 0,
+        scale: difficulty > 1.8 && Math.random() < 0.15 ? 1.25 : 1.0
+      });
+    }
+
+    function spawnParticles(x, y, color, count = 10, speed = 160) {
+      for (let i = 0; i < count; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const spd = (0.3 + Math.random() * 0.7) * speed;
+        game.particles.push({
+          x,
+          y,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd,
+          radius: 3 + Math.random() * 4,
+          color,
+          life: 0.35 + Math.random() * 0.3,
+          maxLife: 0.65
+        });
+      }
+    }
+
+    function spawnFloatingText(x, y, text, color = '#FDE047') {
+      game.floatingTexts.push({
+        x,
+        y,
+        vy: -55,
+        text,
+        color,
+        life: 0.85,
+        maxLife: 0.85
+      });
+    }
+
+    // Resolve circle-vs-tree-trunk collisions cleanly
+    function resolveTreeCollisions(entity, trees) {
+      for (let i = 0; i < trees.length; i++) {
+        const tree = trees[i];
+        const dx = entity.x - tree.x;
+        const dy = entity.y - tree.y;
+        const minDist = entity.radius + tree.trunkRadius;
+        const distSq = dx * dx + dy * dy;
+
+        if (distSq < minDist * minDist && distSq > 0.0001) {
+          const dist = Math.sqrt(distSq);
+          const overlap = minDist - dist;
+          entity.x += (dx / dist) * overlap;
+          entity.y += (dy / dist) * overlap;
+        }
+      }
+    }
+
+    function findClosestEnemy(maxRange = 540) {
+      let best = null;
+      let bestDistSq = maxRange * maxRange;
+      for (let i = 0; i < game.enemies.length; i++) {
+        const e = game.enemies[i];
+        const dx = e.x - game.player.x;
+        const dy = e.y - game.player.y;
+        const dSq = dx * dx + dy * dy;
+        if (dSq < bestDistSq) {
+          bestDistSq = dSq;
+          best = e;
+        }
+      }
+      return best;
+    }
+
+    function fireLaserBolt() {
+      const p = game.player;
+      let aimAngle = p.facingAngle;
+
+      if (game.lockedTarget) {
+        aimAngle = Math.atan2(game.lockedTarget.y - p.y, game.lockedTarget.x - p.x);
+        p.facingAngle = aimAngle;
+      }
+
+      const muzzleDist = p.radius + 12;
+      const lx = p.x + Math.cos(aimAngle) * muzzleDist;
+      const ly = p.y + Math.sin(aimAngle) * muzzleDist;
+      const laserSpeed = 820;
+
+      game.lasers.push({
+        x: lx,
+        y: ly,
+        vx: Math.cos(aimAngle) * laserSpeed,
+        vy: Math.sin(aimAngle) * laserSpeed,
+        angle: aimAngle,
+        life: 0.95,
+        damage: 16
+      });
+
+      p.muzzleFlash = 0.06;
+      sfx.playLaser();
+    }
+
+    function update(dt) {
+      game.elapsedTime += dt;
+
+      if (game.shakeTimer > 0) {
+        game.shakeTimer = Math.max(0, game.shakeTimer - dt);
+      }
+
+      // 1. Update Player Movement
+      const move = getMovementVector();
+      const p = game.player;
+      if (p.invulnTimer > 0) p.invulnTimer = Math.max(0, p.invulnTimer - dt);
+      if (p.muzzleFlash > 0) p.muzzleFlash = Math.max(0, p.muzzleFlash - dt);
+
+      const moveMag = Math.hypot(move.x, move.y);
+      if (moveMag > 0.02) {
+        p.x += move.x * p.speed * dt;
+        p.y += move.y * p.speed * dt;
+        p.walkPhase += dt * 11 * moveMag;
+        if (!game.lockedTarget || !inputState.isFiring) {
+          p.facingAngle = Math.atan2(move.y, move.x);
+        }
+      }
+
+      // Collide player with nearby tree trunks
+      const playerNearbyTrees = getNearbyTrees(p.x, p.y, 160);
+      resolveTreeCollisions(p, playerNearbyTrees);
+
+      // 2. Auto-aim target acquisition & Infinite Laser Firing
+      game.lockedTarget = findClosestEnemy(560);
+
+      if (p.fireCooldown > 0) {
+        p.fireCooldown -= dt;
+      }
+      if (inputState.isFiring && p.fireCooldown <= 0) {
+        fireLaserBolt();
+        p.fireCooldown = p.fireRate;
+      }
+
+      // 3. Update Lasers
+      for (let i = game.lasers.length - 1; i >= 0; i--) {
+        const l = game.lasers[i];
+        l.x += l.vx * dt;
+        l.y += l.vy * dt;
+        l.life -= dt;
+
+        if (l.life <= 0) {
+          game.lasers.splice(i, 1);
+          continue;
+        }
+
+        // Check tree trunk impact (lasers spark off thick tree trunks)
+        const treesNearLaser = getNearbyTrees(l.x, l.y, 60);
+        let hitTree = false;
+        for (let t = 0; t < treesNearLaser.length; t++) {
+          const tr = treesNearLaser[t];
+          if (Math.hypot(l.x - tr.x, l.y - tr.y) < tr.trunkRadius + 4) {
+            spawnParticles(l.x, l.y, '#86EFAC', 4, 90);
+            hitTree = true;
+            break;
+          }
+        }
+        if (hitTree) {
+          game.lasers.splice(i, 1);
+          continue;
+        }
+
+        // Check Enemy Hit
+        for (let j = game.enemies.length - 1; j >= 0; j--) {
+          const e = game.enemies[j];
+          const hitRad = e.radius * e.scale + 8;
+          if (Math.hypot(l.x - e.x, l.y - e.y) < hitRad) {
+            e.hp -= l.damage;
+            e.hitFlash = 0.1;
+
+            // Knockback impulse
+            const kb = 14;
+            e.x += Math.cos(l.angle) * kb;
+            e.y += Math.sin(l.angle) * kb;
+
+            spawnParticles(l.x, l.y, '#38BDF8', 6, 130);
+            game.lasers.splice(i, 1);
+
+            if (e.hp <= 0) {
+              // Enemy Defeated!
+              sfx.playPop();
+              game.kills++;
+              game.score += Math.round(100 * e.scale);
+              spawnParticles(e.x, e.y, '#FDE047', 14, 210);
+              spawnParticles(e.x, e.y, '#FB7185', 10, 170);
+              const zapWords = ['ZAPPED!', 'POOF!', 'BYE!', 'BONK!'];
+              spawnFloatingText(e.x, e.y - 20, zapWords[Math.floor(Math.random() * zapWords.length)], '#67E8F9');
+              game.enemies.splice(j, 1);
+            } else {
+              sfx.playHit();
+            }
+            break;
+          }
+        }
+      }
+
+      // 4. Spawn Enemies Continuously
+      game.spawnTimer -= dt;
+      const maxEnemies = Math.min(42, 12 + Math.floor(game.elapsedTime * 0.45));
+      if (game.spawnTimer <= 0 && game.enemies.length < maxEnemies) {
+        spawnEnemy();
+        const interval = Math.max(0.28, 1.15 - game.elapsedTime * 0.014);
+        game.spawnTimer = interval;
+      }
+
+      // 5. Update Enemies & Punch/Bite Melee Combat
+      const meleeWords = ['CHOMP!', 'BITE!', 'POW!', 'WHACK!', 'NOM!', 'SLAP!'];
+
+      for (let i = game.enemies.length - 1; i >= 0; i--) {
+        const e = game.enemies[i];
+        e.bobPhase += dt * 10;
+        if (e.hitFlash > 0) e.hitFlash = Math.max(0, e.hitFlash - dt);
+        if (e.attackCooldown > 0) e.attackCooldown = Math.max(0, e.attackCooldown - dt);
+        if (e.lungeTimer > 0) e.lungeTimer = Math.max(0, e.lungeTimer - dt);
+
+        const dx = p.x - e.x;
+        const dy = p.y - e.y;
+        const dist = Math.hypot(dx, dy);
+
+        // Despawn if super far behind
+        if (dist > 1500) {
+          game.enemies.splice(i, 1);
+          continue;
+        }
+
+        if (dist > 1) {
+          const lungeBoost = e.lungeTimer > 0 ? 1.55 : 1.0;
+          e.x += (dx / dist) * e.speed * lungeBoost * dt;
+          e.y += (dy / dist) * e.speed * lungeBoost * dt;
+        }
+
+        // Soft separation between enemies so swarms look lively
+        for (let j = i - 1; j >= 0; j--) {
+          const other = game.enemies[j];
+          const sdx = e.x - other.x;
+          const sdy = e.y - other.y;
+          const minSep = (e.radius * e.scale) + (other.radius * other.scale) + 4;
+          const sDistSq = sdx * sdx + sdy * sdy;
+          if (sDistSq < minSep * minSep && sDistSq > 0.01) {
+            const sDist = Math.sqrt(sDistSq);
+            const push = (minSep - sDist) * 0.5;
+            e.x += (sdx / sDist) * push;
+            e.y += (sdy / sDist) * push;
+            other.x -= (sdx / sDist) * push;
+            other.y -= (sdy / sDist) * push;
+          }
+        }
+
+        // Enemies also navigate around tree trunks
+        const enemyTrees = getNearbyTrees(e.x, e.y, 120);
+        resolveTreeCollisions(e, enemyTrees);
+
+        // Punch & Bite Melee Range Check
+        const attackRange = p.radius + e.radius * e.scale + 6;
+        if (dist <= attackRange && e.attackCooldown <= 0) {
+          e.attackCooldown = 0.85;
+          e.lungeTimer = 0.22;
+
+          if (p.invulnTimer <= 0) {
+            const dmg = Math.round(10 * e.scale);
+            p.hp = Math.max(0, p.hp - dmg);
+            p.invulnTimer = 0.45;
+            game.shakeTimer = 0.22;
+            game.shakeIntensity = 9;
+
+            sfx.playBitePunch();
+            const word = meleeWords[Math.floor(Math.random() * meleeWords.length)];
+            spawnFloatingText(p.x + (Math.random() - 0.5) * 24, p.y - 28, `${word} -${dmg}`, '#FB7185');
+            spawnParticles(p.x, p.y, '#EF4444', 10, 160);
+
+            if (p.hp <= 0) {
+              triggerGameOver();
+              return;
+            }
+          }
+        }
+      }
+
+      // 6. Update Particles & Floating Comic Text
+      for (let i = game.particles.length - 1; i >= 0; i--) {
+        const pt = game.particles[i];
+        pt.x += pt.vx * dt;
+        pt.y += pt.vy * dt;
+        pt.vx *= 0.92;
+        pt.vy *= 0.92;
+        pt.life -= dt;
+        if (pt.life <= 0) game.particles.splice(i, 1);
+      }
+
+      for (let i = game.floatingTexts.length - 1; i >= 0; i--) {
+        const ft = game.floatingTexts[i];
+        ft.y += ft.vy * dt;
+        ft.life -= dt;
+        if (ft.life <= 0) game.floatingTexts.splice(i, 1);
+      }
+
+      updateHUD();
+    }
+
+    // =========================================================================
+    // 6. RENDERING PIPELINE (Top-Down Forest, Player, Foes, Lasers, Canopies)
+    // =========================================================================
+    function render() {
+      ctx.save();
+
+      // Base forest meadow floor
+      ctx.fillStyle = '#234224';
+      ctx.fillRect(0, 0, width, height);
+
+      // Camera transform centered on player + screen shake
+      let shakeX = 0;
+      let shakeY = 0;
+      if (game.shakeTimer > 0) {
+        shakeX = (Math.random() - 0.5) * game.shakeIntensity * 2;
+        shakeY = (Math.random() - 0.5) * game.shakeIntensity * 2;
+      }
+
+      const camX = width / 2 - game.player.x + shakeX;
+      const camY = height / 2 - game.player.y + shakeY;
+      ctx.translate(camX, camY);
+
+      // Determine visible forest cells
+      const pad = 220;
+      const minCx = Math.floor((game.player.x - width / 2 - pad) / CELL_SIZE);
+      const maxCx = Math.floor((game.player.x + width / 2 + pad) / CELL_SIZE);
+      const minCy = Math.floor((game.player.y - height / 2 - pad) / CELL_SIZE);
+      const maxCy = Math.floor((game.player.y + height / 2 + pad) / CELL_SIZE);
+
+      const visibleTrees = [];
+
+      // Layer 1: Subtle forest grid patches & ground foliage
+      for (let cy = minCy; cy <= maxCy; cy++) {
+        for (let cx = minCx; cx <= maxCx; cx++) {
+          // Alternating subtle moss patch
+          if ((cx + cy) % 2 === 0) {
+            ctx.fillStyle = 'rgba(28, 56, 30, 0.55)';
+            ctx.fillRect(cx * CELL_SIZE, cy * CELL_SIZE, CELL_SIZE, CELL_SIZE);
+          }
+
+          const cell = getForestCellObjects(cx, cy);
+
+          // Ground decor
+          for (let d = 0; d < cell.decor.length; d++) {
+            const dec = cell.decor[d];
+            if (dec.type === 'grass') {
+              ctx.strokeStyle = '#366838';
+              ctx.lineWidth = 2.5;
+              ctx.beginPath();
+              ctx.moveTo(dec.x - 5, dec.y + 4);
+              ctx.lineTo(dec.x - 8, dec.y - 6);
+              ctx.moveTo(dec.x, dec.y + 4);
+              ctx.lineTo(dec.x, dec.y - 8);
+              ctx.moveTo(dec.x + 5, dec.y + 4);
+              ctx.lineTo(dec.x + 8, dec.y - 6);
+              ctx.stroke();
+            } else if (dec.type === 'flower') {
+              ctx.fillStyle = dec.color;
+              ctx.beginPath();
+              ctx.arc(dec.x, dec.y, 4 * dec.scale, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.fillStyle = '#F59E0B';
+              ctx.beginPath();
+              ctx.arc(dec.x, dec.y, 1.8 * dec.scale, 0, Math.PI * 2);
+              ctx.fill();
+            } else {
+              ctx.fillStyle = '#475569';
+              ctx.beginPath();
+              ctx.ellipse(dec.x, dec.y, 9 * dec.scale, 6 * dec.scale, 0.2, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+
+          for (let t = 0; t < cell.trees.length; t++) {
+            visibleTrees.push(cell.trees[t]);
+          }
+        }
+      }
+
+      // Layer 2: Tree Shadows & Solid Tree Trunks
+      for (let i = 0; i < visibleTrees.length; i++) {
+        const tr = visibleTrees[i];
+        // Canopy ground shadow
+        ctx.fillStyle = 'rgba(10, 22, 12, 0.32)';
+        ctx.beginPath();
+        ctx.arc(tr.x + 12, tr.y + 16, tr.canopyRadius * 0.92, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Wooden trunk
+        ctx.fillStyle = '#5C3A21';
+        ctx.beginPath();
+        ctx.arc(tr.x, tr.y, tr.trunkRadius, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = '#3E2514';
+        ctx.lineWidth = 3;
+        ctx.stroke();
+      }
+
+      // Layer 3: Target Lock Reticle under Locked Enemy
+      if (game.lockedTarget) {
+        const lt = game.lockedTarget;
+        const pulse = 1 + Math.sin(game.elapsedTime * 14) * 0.1;
+        const r = (lt.radius * lt.scale + 12) * pulse;
+        ctx.save();
+        ctx.translate(lt.x, lt.y);
+        ctx.rotate(game.elapsedTime * 2);
+        ctx.strokeStyle = 'rgba(248, 113, 113, 0.85)';
+        ctx.lineWidth = 2.5;
+        ctx.setLineDash([10, 8]);
+        ctx.beginPath();
+        ctx.arc(0, 0, r, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Layer 4: Player Character
+      drawPlayer();
+
+      // Layer 5: Enemies (Friends' Faces + Punching Fists + Health Bars)
+      for (let i = 0; i < game.enemies.length; i++) {
+        drawEnemy(game.enemies[i]);
+      }
+
+      // Layer 6: Infinite Laser Bolts
+      for (let i = 0; i < game.lasers.length; i++) {
+        const l = game.lasers[i];
+        ctx.save();
+        ctx.translate(l.x, l.y);
+        ctx.rotate(l.angle);
+
+        // Outer neon glow
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.45)';
+        ctx.beginPath();
+        ctx.roundRect(-24, -7, 36, 14, 7);
+        ctx.fill();
+
+        // Core hot white-cyan beam
+        ctx.fillStyle = '#E0F2FE';
+        ctx.beginPath();
+        ctx.roundRect(-20, -3.2, 30, 6.4, 3);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Layer 7: Tree Canopies (Semi-transparent when player is underneath!)
+      const canopyPalettes = [
+        ['#15803D', '#22C55E'],
+        ['#166534', '#4ADE80'],
+        ['#1E5631', '#65A30D']
+      ];
+
+      for (let i = 0; i < visibleTrees.length; i++) {
+        const tr = visibleTrees[i];
+        const distToPlayer = Math.hypot(game.player.x - tr.x, game.player.y - tr.y);
+        const isUnderCanopy = distToPlayer < tr.canopyRadius + 24;
+
+        ctx.save();
+        ctx.globalAlpha = isUnderCanopy ? 0.35 : 0.92;
+        const pal = canopyPalettes[tr.shadeVariant % canopyPalettes.length];
+
+        if (tr.isPine) {
+          // Layered star/pine foliage
+          ctx.fillStyle = pal[0];
+          ctx.beginPath();
+          ctx.arc(tr.x, tr.y, tr.canopyRadius, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = pal[1];
+          ctx.beginPath();
+          ctx.arc(tr.x - 5, tr.y - 6, tr.canopyRadius * 0.72, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          // Fluffy oak cluster
+          ctx.fillStyle = pal[0];
+          ctx.beginPath();
+          ctx.arc(tr.x, tr.y, tr.canopyRadius, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = pal[1];
+          ctx.beginPath();
+          ctx.arc(tr.x - tr.canopyRadius * 0.25, tr.y - tr.canopyRadius * 0.22, tr.canopyRadius * 0.58, 0, Math.PI * 2);
+          ctx.arc(tr.x + tr.canopyRadius * 0.25, tr.y - tr.canopyRadius * 0.1, tr.canopyRadius * 0.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      // Layer 8: Particles & Comic Punch/Bite Popups
+      for (let i = 0; i < game.particles.length; i++) {
+        const pt = game.particles[i];
+        ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+        ctx.fillStyle = pt.color;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, pt.radius, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+
+      for (let i = 0; i < game.floatingTexts.length; i++) {
+        const ft = game.floatingTexts[i];
+        const alpha = Math.min(1, (ft.life / ft.maxLife) * 1.4);
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, alpha);
+        ctx.font = '800 18px Fredoka, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = '#0F172A';
+        ctx.strokeText(ft.text, ft.x, ft.y);
+        ctx.fillStyle = ft.color;
+        ctx.fillText(ft.text, ft.x, ft.y);
+        ctx.restore();
+      }
+
+      ctx.restore();
+    }
+
+    function drawPlayer() {
+      const p = game.player;
+      ctx.save();
+      ctx.translate(p.x, p.y);
+
+      // Flash when damaged
+      if (p.invulnTimer > 0 && Math.floor(p.invulnTimer * 20) % 2 === 0) {
+        ctx.globalAlpha = 0.45;
+      }
+
+      // Shadow
+      ctx.fillStyle = 'rgba(0,0,0,0.3)';
+      ctx.beginPath();
+      ctx.ellipse(0, 14, 18, 10, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Animated little boots
+      const step = Math.sin(p.walkPhase) * 6;
+      ctx.fillStyle = '#1E293B';
+      ctx.beginPath();
+      ctx.arc(-9, 10 + step, 6, 0, Math.PI * 2);
+      ctx.arc(9, 10 - step, 6, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Ranger Torso / Backpack
+      ctx.fillStyle = '#0284C7';
+      ctx.beginPath();
+      ctx.arc(0, 0, p.radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = '#E0F2FE';
+      ctx.stroke();
+
+      // Rotate blaster toward aim direction
+      ctx.rotate(p.facingAngle);
+
+      // Laser Blaster Barrel
+      ctx.fillStyle = '#334155';
+      ctx.beginPath();
+      ctx.roundRect(10, -6, 22, 12, 4);
+      ctx.fill();
+      ctx.fillStyle = '#38BDF8';
+      ctx.fillRect(16, -2.5, 14, 5);
+
+      // Muzzle Flash
+      if (p.muzzleFlash > 0) {
+        ctx.fillStyle = '#BAE6FD';
+        ctx.beginPath();
+        ctx.arc(35, 0, 10, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Ranger Helmet Visor
+      ctx.fillStyle = '#FACC15';
+      ctx.beginPath();
+      ctx.arc(3, 0, 11, -0.7, 0.7);
+      ctx.fill();
+
+      ctx.restore();
+    }
+
+    function drawEnemy(e) {
+      ctx.save();
+      ctx.translate(e.x, e.y);
+
+      const r = e.radius * e.scale;
+      const bobY = Math.sin(e.bobPhase) * 4;
+      const tiltAngle = Math.sin(e.bobPhase * 0.5) * 0.14;
+
+      // Ground Shadow
+      ctx.fillStyle = 'rgba(0,0,0,0.32)';
+      ctx.beginPath();
+      ctx.ellipse(0, r * 0.85, r * 0.85, r * 0.42, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Angle toward player for punching fists
+      const angToPlayer = Math.atan2(game.player.y - e.y, game.player.x - e.x);
+      const punchReach = e.lungeTimer > 0 ? r + 14 : r + 2 + Math.sin(e.bobPhase) * 4;
+
+      // Left & Right Punching Fists
+      ctx.fillStyle = '#FCA5A5';
+      ctx.strokeStyle = '#7F1D1D';
+      ctx.lineWidth = 2.5;
+
+      const leftFistAng = angToPlayer - 0.55;
+      const rightFistAng = angToPlayer + 0.55;
+
+      ctx.beginPath();
+      ctx.arc(Math.cos(leftFistAng) * punchReach, Math.sin(leftFistAng) * punchReach + bobY, 7 * e.scale, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(Math.cos(rightFistAng) * punchReach, Math.sin(rightFistAng) * punchReach + bobY, 7 * e.scale, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Friend's Face Head Sprite
+      ctx.save();
+      ctx.translate(0, bobY);
+      ctx.rotate(tiltAngle);
+
+      const sprite = faceSprites[e.faceIndex] || faceSprites[0];
+      ctx.drawImage(sprite, -r, -r, r * 2, r * 2);
+
+      // Ring border around friend's face
+      ctx.strokeStyle = e.hitFlash > 0 ? '#FFFFFF' : '#EF4444';
+      ctx.lineWidth = e.hitFlash > 0 ? 5 : 3;
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.stroke();
+
+      if (e.hitFlash > 0) {
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
+        ctx.beginPath();
+        ctx.arc(0, 0, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+
+      // Mini Health Bar (only shown when damaged)
+      if (e.hp < e.maxHp) {
+        const bw = r * 1.8;
+        const bh = 5;
+        const pct = Math.max(0, e.hp / e.maxHp);
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+        ctx.fillRect(-bw / 2, -r - 14 + bobY, bw, bh);
+        ctx.fillStyle = '#F43F5E';
+        ctx.fillRect(-bw / 2, -r - 14 + bobY, bw * pct, bh);
+      }
+
+      ctx.restore();
+    }
+
+    function gameLoop(timestamp) {
+      if (!game.running) return;
+      const dt = Math.min(0.05, (timestamp - game.lastTime) / 1000);
+      game.lastTime = timestamp;
+
+      update(dt);
+      render();
+
+      requestAnimationFrame(gameLoop);
+    }
+
+    // =========================================================================
+    // 7. HUD & UI CONTROLS
+    // =========================================================================
+    function formatTime(sec) {
+      const m = Math.floor(sec / 60).toString().padStart(2, '0');
+      const s = Math.floor(sec % 60).toString().padStart(2, '0');
+      return `${m}:${s}`;
+    }
+
+    function updateHUD() {
+      const hpPct = Math.max(0, (game.player.hp / game.player.maxHp) * 100);
+      document.getElementById('hpBarFill').style.width = `${hpPct}%`;
+      document.getElementById('hpText').textContent = game.player.hp;
+      document.getElementById('scoreText').textContent = game.score;
+      document.getElementById('timerText').textContent = formatTime(game.elapsedTime);
+    }
+
+    let toastTimeout = null;
+    function showToast(msg) {
+      const banner = document.getElementById('toastBanner');
+      banner.textContent = msg;
+      banner.style.opacity = '1';
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        banner.style.opacity = '0';
+      }, 1800);
+    }
+
+    async function startGameFlow() {
+      sfx.init();
+      await requestMotionPermissionAndBind();
+
+      document.getElementById('startOverlay').classList.add('hidden');
+      document.getElementById('gameOverOverlay').classList.add('hidden');
+      document.getElementById('hudBar').classList.remove('hidden');
+      document.getElementById('fireButton').classList.remove('hidden');
+
+      resetGame();
+      // Spawn initial welcoming wave
+      for (let i = 0; i < 4; i++) spawnEnemy();
+
+      game.running = true;
+      game.lastTime = performance.now();
+      requestAnimationFrame(gameLoop);
+    }
+
+    function triggerGameOver() {
+      game.running = false;
+      inputState.isFiring = false;
+      fireBtn.classList.remove('firing');
+
+      document.getElementById('hudBar').classList.add('hidden');
+      document.getElementById('fireButton').classList.add('hidden');
+      stickZone.classList.add('hidden');
+
+      document.getElementById('finalScore').textContent = game.score;
+      document.getElementById('finalKills').textContent = game.kills;
+      document.getElementById('finalTime').textContent = formatTime(game.elapsedTime);
+
+      document.getElementById('gameOverOverlay').classList.remove('hidden');
+    }
+
+    document.getElementById('startGameBtn').addEventListener('click', startGameFlow);
+    document.getElementById('playAgainBtn').addEventListener('click', startGameFlow);
+
+    document.getElementById('changeFacesBtn').addEventListener('click', () => {
+      document.getElementById('gameOverOverlay').classList.add('hidden');
+      document.getElementById('startOverlay').classList.remove('hidden');
+    });
+
+    document.getElementById('recalibrateBtn').addEventListener('click', () => {
+      calibrateTilt();
+    });
+
+    document.getElementById('joystickToggleBtn').addEventListener('click', () => {
+      stickZone.classList.toggle('hidden');
+      const isHidden = stickZone.classList.contains('hidden');
+      showToast(isHidden ? 'Virtual stick hidden' : 'Virtual stick enabled');
+    });
+
+    document.getElementById('muteBtn').addEventListener('click', () => {
+      const isMuted = sfx.toggleMute();
+      document.getElementById('soundOnIcon').classList.toggle('hidden', isMuted);
+      document.getElementById('soundOffIcon').classList.toggle('hidden', !isMuted);
+    });
+
+    // Initialize default cartoon faces & render initial background frame
+    window.onload = () => {
+      initDefaultFaces();
+      render();
+    };
+  </script>
+</body>
+</html>
