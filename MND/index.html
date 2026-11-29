@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Nick's MND Walk route</title>
+    <title>Live Event Route Tracker & Social Feed</title>
     
     <!-- PWA Specific Tags -->
     <link rel="manifest" href="manifest.json">
@@ -34,16 +34,6 @@
         /* Dark Theme & Custom Map Styles */
         .leaflet-container {
             background-color: #0f172a !important;
-        }
-        .leaflet-control-layers {
-            background-color: #0f172a !important;
-            color: #f8fafc !important;
-            border-color: #334155 !important;
-            border-radius: 0.75rem !important;
-            box-shadow: 0 10px 15px -3px rgba(0,0,0,0.5) !important;
-        }
-        .leaflet-control-layers-toggle {
-            filter: invert(1);
         }
         .leaflet-popup-content-wrapper, .leaflet-popup-tip {
             background-color: #1e293b !important;
@@ -145,6 +135,11 @@
             </div>
             <div class="w-px h-7 bg-slate-800"></div>
             <div class="flex flex-col">
+                <span class="text-[10px] uppercase font-bold text-slate-400">Remaining</span>
+                <span id="stat-remaining" class="font-bold text-sky-400 text-sm">-- km</span>
+            </div>
+            <div class="w-px h-7 bg-slate-800"></div>
+            <div class="flex flex-col">
                 <span class="text-[10px] uppercase font-bold text-slate-400">Live GPS</span>
                 <span id="stat-gps" class="font-bold text-slate-400 text-sm">Starting...</span>
             </div>
@@ -177,10 +172,13 @@
         // 1. GLOBAL STATE & CONFIGURATION
         // ==========================================
         const POSITION_UPDATE_INTERVAL_MS = 60 * 1000; // Every 1 minute
+        const MAX_ROUTE_SNAP_METERS = 500; // Ignore snap if user is further than 500m off route
 
         let map;
         let routeLayer = null;
         let diversionLayer = null;
+        let mainRouteCoords = [];
+        let mainRouteCumMeters = [];
         let userLocationMarker = null;
         let userAccuracyCircle = null;
         let locationIntervalId = null;
@@ -246,42 +244,20 @@
             startPeriodicGeolocation();
         };
 
-        // Initialize Leaflet Map with OpenStreetMap as Default
+        // Initialize Leaflet Map with OpenStreetMap Only
         function initMap() {
             map = L.map('map', {
                 zoomControl: false
             }).setView([51.9808, 1.3986], 14);
 
-            // Re-add Zoom Control to Top Right
+            // Add Zoom Control to Top Right
             L.control.zoom({ position: 'topright' }).addTo(map);
 
             // Standard OpenStreetMap Tile Layer
-            const osmStandard = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
                 maxZoom: 19,
                 attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-            });
-
-            const esriWorldTopo = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}', {
-                maxZoom: 18,
-                attribution: 'Tiles © Esri'
-            });
-
-            const cartoDarkMatter = L.tileLayer('https://basemaps.cartocdn.com/rastertiles/dark_all/{z}/{x}/{y}.png', {
-                maxZoom: 19,
-                subdomains: 'abcd',
-                attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors © <a href="https://carto.com/attributions">CARTO</a>'
-            });
-
-            // Set OpenStreetMap as Default Tile Layer
-            osmStandard.addTo(map);
-
-            // Add Layer Switcher Control
-            const baseMaps = {
-                "OpenStreetMap": osmStandard,
-                "Esri Topo": esriWorldTopo,
-                "Carto Dark": cartoDarkMatter
-            };
-            L.control.layers(baseMaps, null, { position: 'topright' }).addTo(map);
+            }).addTo(map);
         }
 
         // Helper to fetch GPX XML from candidate paths
@@ -317,6 +293,58 @@
             return coords;
         }
 
+        // Store main route coordinates and cumulative distances
+        function setMainRouteData(coords) {
+            mainRouteCoords = coords;
+            mainRouteCumMeters = [0];
+
+            let totalMeters = 0;
+            for (let i = 0; i < coords.length - 1; i++) {
+                totalMeters += L.latLng(coords[i]).distanceTo(L.latLng(coords[i + 1]));
+                mainRouteCumMeters.push(totalMeters);
+            }
+
+            document.getElementById('stat-distance').textContent = (totalMeters / 1000).toFixed(2) + " km";
+            document.getElementById('stat-remaining').textContent = "-- km";
+        }
+
+        function formatDistance(meters) {
+            if (meters < 1000) {
+                return `${Math.round(meters)} m`;
+            }
+            return `${(meters / 1000).toFixed(2)} km`;
+        }
+
+        function updateRemainingDistance(userLatLng) {
+            const remEl = document.getElementById('stat-remaining');
+            if (!remEl || mainRouteCoords.length < 2) return;
+
+            const currentPt = L.latLng(userLatLng);
+            let nearestIdx = 0;
+            let minDist = Infinity;
+
+            for (let i = 0; i < mainRouteCoords.length; i++) {
+                const d = currentPt.distanceTo(L.latLng(mainRouteCoords[i]));
+                if (d < minDist) {
+                    minDist = d;
+                    nearestIdx = i;
+                }
+            }
+
+            if (minDist > MAX_ROUTE_SNAP_METERS) {
+                remEl.textContent = "Off route";
+                remEl.className = "font-bold text-amber-400 text-sm";
+                return;
+            }
+
+            const totalMeters = mainRouteCumMeters[mainRouteCumMeters.length - 1];
+            const distanceAlongTrack = mainRouteCumMeters[nearestIdx];
+            const remainingMeters = Math.max(0, totalMeters - distanceAlongTrack);
+
+            remEl.textContent = remainingMeters < 25 ? "Arrived!" : formatDistance(remainingMeters);
+            remEl.className = "font-bold text-sky-400 text-sm";
+        }
+
         // Load Main Route + High Tide Diversion Route
         async function loadAllRoutes() {
             const statusLabels = [];
@@ -334,11 +362,7 @@
                         lineCap: 'round'
                     }).bindPopup('<strong>Main Walk Route</strong>').addTo(map);
 
-                    let totalMeters = 0;
-                    for (let j = 0; j < coords.length - 1; j++) {
-                        totalMeters += L.latLng(coords[j]).distanceTo(L.latLng(coords[j + 1]));
-                    }
-                    document.getElementById('stat-distance').textContent = (totalMeters / 1000).toFixed(2) + " km";
+                    setMainRouteData(coords);
                     statusLabels.push(mainGpx.path);
                 }
             } else {
@@ -392,11 +416,7 @@
                 lineCap: 'round'
             }).bindPopup('<strong>Main Walk Route (Sample)</strong>').addTo(map);
 
-            let totalMeters = 0;
-            for (let i = 0; i < sampleCoordinates.length - 1; i++) {
-                totalMeters += L.latLng(sampleCoordinates[i]).distanceTo(L.latLng(sampleCoordinates[i + 1]));
-            }
-            document.getElementById('stat-distance').textContent = (totalMeters / 1000).toFixed(2) + " km";
+            setMainRouteData(sampleCoordinates);
         }
 
         // Fit map bounds to show all loaded routes
@@ -480,6 +500,8 @@
             const gpsStat = document.getElementById('stat-gps');
             gpsStat.textContent = `Active (±${Math.round(accuracy)}m)`;
             gpsStat.className = "font-bold text-emerald-400 text-sm";
+
+            updateRemainingDistance(latLng);
         }
 
         function onPositionError(err) {
