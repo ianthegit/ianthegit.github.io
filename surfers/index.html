@@ -462,9 +462,9 @@
       'spots.csv': `"latitude", "longitude", "name", "description", "URL", "postcode", "waze hyperlink"
 "52.0915", "1.3185", "Woodbridge Quay", "Riverside meeting point.", "https://www.openstreetmap.org", "IP12 1AL", "https://waze.com/ul?ll=52.091500,1.318500&navigate=yes"`,
 
-      'activity.csv': `validDateFrom, validDateTo, title, description, URL
-2025-01-01, , Morning Dawn Patrol Surf Session, Meet at the slipway after sunrise. Check swell forecast before heading out., https://www.surfline.com
-2025-01-01, 2029-12-31, Weekend Singletrack MTB Social Ride, Intermediate loop through sandy pine tracks followed by coffee., https://www.trailforks.com`
+      'activity.csv': `validDateFrom, validDateTo, title, description, URL, postcode, waze
+2025-01-01, , Morning Dawn Patrol Surf Session, Meet at the slipway after sunrise. Check swell forecast before heading out., https://www.surfline.com, IP12 1AL, https://waze.com/ul?ll=52.091500,1.318500&navigate=yes
+2025-01-01, 2029-12-31, Weekend Singletrack MTB Social Ride, Intermediate loop through sandy pine tracks followed by coffee., https://www.trailforks.com, IP12 3PA, https://waze.com/ul?ll=52.101200,1.326500&navigate=yes`
     };
 
     const state = {
@@ -492,8 +492,8 @@
         .replace(/</g, '<')
         .replace(/>/g, '>')
         .replace(/"/g, '"')
-  //      .replace(/'/g, ''')
-  ;
+        //.replace(/'/g, ''')
+        ;
     }
 
     function normalizeHref(rawUrl) {
@@ -908,6 +908,36 @@
       }
     }
 
+    function createPostcodeRow(postcode) {
+      const pcRow = document.createElement('div');
+      pcRow.className = 'mt-2 flex items-center justify-between gap-2 bg-slate-100 border border-slate-200 rounded-lg px-2.5 py-1.5';
+      pcRow.innerHTML = `
+        <div class="flex items-center gap-1.5 min-w-0">
+          <span class="text-[11px] font-medium text-slate-500">Postcode:</span>
+          <span class="text-xs font-mono font-bold text-slate-800 truncate">${escapeHTML(postcode)}</span>
+        </div>
+      `;
+
+      const copyBtn = document.createElement('button');
+      copyBtn.type = 'button';
+      copyBtn.className = 'inline-flex items-center gap-1 px-2 py-1 rounded-md bg-white hover:bg-teal-50 text-slate-700 hover:text-teal-800 border border-slate-200 text-[11px] font-semibold shadow-2xs transition shrink-0 cursor-pointer';
+      copyBtn.title = `Copy postcode ${postcode}`;
+      copyBtn.innerHTML = `
+        <svg class="w-3.5 h-3.5 text-teal-700" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+        </svg>
+        <span>Copy</span>
+      `;
+      copyBtn.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        copyTextToClipboard(postcode, copyBtn);
+      });
+
+      pcRow.appendChild(copyBtn);
+      return pcRow;
+    }
+
     function renderPointCSVLayer(csvText, colour) {
       const rows = parseCSV(csvText);
       if (rows.length === 0) return 0;
@@ -971,33 +1001,7 @@
         }
 
         if (cleanPostcode) {
-          const pcRow = document.createElement('div');
-          pcRow.className = 'mt-2 flex items-center justify-between gap-2 bg-slate-100 border border-slate-200 rounded-lg px-2.5 py-1.5';
-          pcRow.innerHTML = `
-            <div class="flex items-center gap-1.5 min-w-0">
-              <span class="text-[11px] font-medium text-slate-500">Postcode:</span>
-              <span class="text-xs font-mono font-bold text-slate-800 truncate">${escapeHTML(cleanPostcode)}</span>
-            </div>
-          `;
-
-          const copyBtn = document.createElement('button');
-          copyBtn.type = 'button';
-          copyBtn.className = 'inline-flex items-center gap-1 px-2 py-1 rounded-md bg-white hover:bg-teal-50 text-slate-700 hover:text-teal-800 border border-slate-200 text-[11px] font-semibold shadow-2xs transition shrink-0 cursor-pointer';
-          copyBtn.title = `Copy postcode ${cleanPostcode}`;
-          copyBtn.innerHTML = `
-            <svg class="w-3.5 h-3.5 text-teal-700" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
-            </svg>
-            <span>Copy</span>
-          `;
-          copyBtn.addEventListener('click', (e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            copyTextToClipboard(cleanPostcode, copyBtn);
-          });
-
-          pcRow.appendChild(copyBtn);
-          popupContainer.appendChild(pcRow);
+          popupContainer.appendChild(createPostcodeRow(cleanPostcode));
         }
 
         const safeUrl = normalizeHref(cleanUrl);
@@ -1153,11 +1157,11 @@
 
       const rows = parseCSV(actRes.text);
       let startIdx = 0;
-      let colMap = { from: 0, to: 1, title: 2, desc: 3, url: 4 };
+      let colMap = { from: 0, to: 1, title: 2, desc: 3, url: 4, postcode: 5, waze: 6 };
 
       if (rows.length > 0) {
         const headerLower = rows[0].map(h => h.toLowerCase().replace(/^["']|["']$/g, '').trim());
-        const hasHeader = headerLower.some(h => ['title', 'url', 'link'].includes(h) || h.includes('valid') || h.includes('date') || h.includes('from'));
+        const hasHeader = headerLower.some(h => ['title', 'url', 'link', 'postcode', 'waze'].includes(h) || h.includes('valid') || h.includes('date') || h.includes('from') || h.includes('waze'));
 
         if (hasHeader) {
           startIdx = 1;
@@ -1165,14 +1169,18 @@
           const idxTo = headerLower.findIndex(h => h.includes('to') || h.includes('end'));
           const idxTitle = headerLower.findIndex(h => ['title', 'name', 'activity', 'event'].some(k => h.includes(k)));
           const idxDesc = headerLower.findIndex(h => ['desc', 'detail', 'note'].some(k => h.includes(k)));
-          const idxUrl = headerLower.findIndex(h => ['url', 'link', 'web', 'href'].some(k => h.includes(k)));
+          const idxUrl = headerLower.findIndex(h => ['url', 'link', 'web', 'href'].some(k => h === k || (!h.includes('waze') && h.includes(k))));
+          const idxPostcode = headerLower.findIndex(h => ['postcode', 'post code', 'post_code', 'zip'].includes(h));
+          const idxWaze = headerLower.findIndex(h => h.includes('waze'));
 
           colMap = {
             from: idxFrom >= 0 ? idxFrom : 0,
             to: idxTo >= 0 ? idxTo : 1,
             title: idxTitle >= 0 ? idxTitle : 2,
             desc: idxDesc >= 0 ? idxDesc : 3,
-            url: idxUrl >= 0 ? idxUrl : 4
+            url: idxUrl >= 0 ? idxUrl : 4,
+            postcode: idxPostcode >= 0 ? idxPostcode : 5,
+            waze: idxWaze >= 0 ? idxWaze : 6
           };
         }
       }
@@ -1184,23 +1192,37 @@
         const validDateTo = (colMap.to >= 0 && row[colMap.to] ? row[colMap.to] : '').trim();
         const title = (colMap.title >= 0 && row[colMap.title] ? row[colMap.title] : '').trim();
         const description = (colMap.desc >= 0 && row[colMap.desc] ? row[colMap.desc] : '').trim();
+        const postcode = (colMap.postcode >= 0 && row[colMap.postcode] ? row[colMap.postcode] : '').trim();
+        let waze = (colMap.waze >= 0 && row[colMap.waze] ? row[colMap.waze] : '').trim();
         let url = (colMap.url >= 0 && row[colMap.url] ? row[colMap.url] : '').trim();
+
+        if (!waze) {
+          const wazeCell = row.find((cell, idx) =>
+            idx !== colMap.from && idx !== colMap.to && idx !== colMap.title &&
+            idx !== colMap.desc && idx !== colMap.url && idx !== colMap.postcode &&
+            /waze\.com|waze:\/\//i.test((cell || '').trim())
+          );
+          if (wazeCell) waze = wazeCell.trim();
+        }
 
         if (!url) {
           const extraUrlCell = row.find((cell, idx) =>
-            idx !== colMap.from && idx !== colMap.to && idx !== colMap.title && idx !== colMap.desc &&
+            idx !== colMap.from && idx !== colMap.to && idx !== colMap.title &&
+            idx !== colMap.desc && idx !== colMap.postcode && idx !== colMap.waze &&
             /^(https?:\/\/|www\.)/i.test((cell || '').trim())
           );
           if (extraUrlCell) url = extraUrlCell.trim();
         }
 
-        if (!title && !description && !url) continue;
+        if (!title && !description && !url && !postcode && !waze) continue;
         parsed.push({
           validDateFrom,
           validDateTo,
           title: title || 'Untitled Activity',
           description,
           url,
+          postcode,
+          waze,
           isValidToday: isDateCurrentlyValid(validDateFrom, validDateTo)
         });
       }
@@ -1227,7 +1249,9 @@
         return;
       }
 
-      listEl.innerHTML = items.map(item => {
+      listEl.innerHTML = '';
+
+      items.forEach(item => {
         const fromStr = formatDisplayDate(item.validDateFrom);
         const toStr = formatDisplayDate(item.validDateTo);
         let dateRangeLabel = 'Ongoing';
@@ -1239,29 +1263,58 @@
           ? '<span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800">Active Today</span>'
           : '<span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-600">Inactive Date</span>';
 
-        const safeHref = normalizeHref(item.url);
-        const linkSection = safeHref
-          ? `<div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
-               <a href="${escapeHTML(safeHref)}" target="_blank" rel="noopener noreferrer"
-                  class="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-teal-700 hover:text-teal-900 underline underline-offset-2 break-all transition">
-                 <span>${escapeHTML(item.url)}</span>
-               </a>
-             </div>`
-          : '';
+        const article = document.createElement('article');
+        article.className = 'bg-white rounded-2xl border border-slate-200/90 p-5 shadow-xs hover:shadow-md transition';
 
-        return `
-          <article class="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-xs hover:shadow-md transition">
-            <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
-              <span class="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500">
-                ${escapeHTML(dateRangeLabel)}
-              </span>
-              ${statusBadge}
-            </div>
-            <h3 class="text-base sm:text-lg font-bold text-slate-900 leading-snug">${escapeHTML(item.title)}</h3>
-            ${item.description ? `<p class="text-sm text-slate-600 mt-1.5 leading-relaxed">${formatTextWithLinks(item.description)}</p>` : ''}
-            ${linkSection}
-          </article>`;
-      }).join('');
+        article.innerHTML = `
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+            <span class="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500">
+              ${escapeHTML(dateRangeLabel)}
+            </span>
+            ${statusBadge}
+          </div>
+          <h3 class="text-base sm:text-lg font-bold text-slate-900 leading-snug">${escapeHTML(item.title)}</h3>
+          ${item.description ? `<p class="text-sm text-slate-600 mt-1.5 leading-relaxed">${formatTextWithLinks(item.description)}</p>` : ''}
+        `;
+
+        if (item.postcode) {
+          const pcWrapper = document.createElement('div');
+          pcWrapper.className = 'max-w-xs';
+          pcWrapper.appendChild(createPostcodeRow(item.postcode));
+          article.appendChild(pcWrapper);
+        }
+
+        const safeHref = normalizeHref(item.url);
+        const safeWazeUrl = normalizeHref(item.waze);
+        if (safeHref || safeWazeUrl) {
+          const linksSection = document.createElement('div');
+          linksSection.className = 'mt-4 pt-3 border-t border-slate-100 flex flex-col gap-1.5';
+
+          if (safeHref) {
+            const urlLink = document.createElement('a');
+            urlLink.href = safeHref;
+            urlLink.target = '_blank';
+            urlLink.rel = 'noopener noreferrer';
+            urlLink.className = 'inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-teal-700 hover:text-teal-900 underline underline-offset-2 break-all transition';
+            urlLink.textContent = item.url;
+            linksSection.appendChild(urlLink);
+          }
+
+          if (safeWazeUrl) {
+            const wazeLink = document.createElement('a');
+            wazeLink.href = safeWazeUrl;
+            wazeLink.target = '_blank';
+            wazeLink.rel = 'noopener noreferrer';
+            wazeLink.className = 'inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-sky-700 hover:text-sky-900 underline underline-offset-2 transition';
+            wazeLink.textContent = 'Open in Waze';
+            linksSection.appendChild(wazeLink);
+          }
+
+          article.appendChild(linksSection);
+        }
+
+        listEl.appendChild(article);
+      });
     }
 
     function getTransparentIconSVG() {
