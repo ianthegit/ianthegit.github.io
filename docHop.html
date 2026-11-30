@@ -1,0 +1,2536 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>docHop v1.2 — Word Processor &amp; Portable Document Studio</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,600;1,6..72,400&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            serif: ['Newsreader', 'Georgia', 'serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          },
+          colors: {
+            brand: {
+              50: '#eef2ff',
+              100: '#e0e7ff',
+              200: '#c7d2fe',
+              500: '#6366f1',
+              600: '#4f46e5',
+              700: '#4338ca',
+              900: '#312e81',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* Scrollbars */
+    ::-webkit-scrollbar { width: 7px; height: 7px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+    /* Document Prose Typography */
+    .prose-dhop { color: #1e293b; font-size: 0.96rem; line-height: 1.72; }
+    .prose-dhop.font-serif-doc { font-family: 'Newsreader', Georgia, serif; font-size: 1.06rem; }
+    .prose-dhop h1 { font-size: 1.85rem; font-weight: 700; letter-spacing: -0.025em; color: #0f172a; margin-top: 0.2rem; margin-bottom: 0.85rem; line-height: 1.22; }
+    .prose-dhop h2 { font-size: 1.3rem; font-weight: 600; letter-spacing: -0.015em; color: #0f172a; margin-top: 1.65rem; margin-bottom: 0.6rem; padding-bottom: 0.3rem; border-bottom: 1px solid #e2e8f0; }
+    .prose-dhop h3 { font-size: 1.06rem; font-weight: 600; color: #334155; margin-top: 1.2rem; margin-bottom: 0.4rem; }
+    .prose-dhop p { margin-bottom: 0.95rem; }
+    .prose-dhop ul { list-style-type: disc; padding-left: 1.5rem; margin-bottom: 0.95rem; }
+    .prose-dhop ol { list-style-type: decimal; padding-left: 1.5rem; margin-bottom: 0.95rem; }
+    .prose-dhop li { margin-bottom: 0.32rem; }
+    .prose-dhop li.task-item { list-style-type: none; margin-left: -1.5rem; display: flex; align-items: flex-start; gap: 0.55rem; }
+    .prose-dhop blockquote { border-left: 3px solid #4f46e5; background: #f8fafc; padding: 0.65rem 1rem; border-radius: 0 0.5rem 0.5rem 0; color: #475569; margin: 1rem 0; font-style: italic; }
+    .prose-dhop code:not(pre code) { font-family: 'JetBrains Mono', monospace; font-size: 0.84em; background: #f1f5f9; color: #0f172a; padding: 0.12rem 0.36rem; border-radius: 0.35rem; border: 1px solid #e2e8f0; }
+    .prose-dhop pre { background: #0f172a; color: #f8fafc; padding: 0.9rem 1.05rem; border-radius: 0.6rem; overflow-x: auto; font-size: 0.83rem; line-height: 1.55; margin: 1rem 0; font-family: 'JetBrains Mono', monospace; }
+    .prose-dhop table { width: 100%; border-collapse: collapse; margin: 1.1rem 0; font-size: 0.9rem; border: 1px solid #cbd5e1; }
+    .prose-dhop th { background: #f1f5f9; font-weight: 600; color: #0f172a; padding: 0.55rem 0.8rem; border-bottom: 1px solid #cbd5e1; border-right: 1px solid #e2e8f0; }
+    .prose-dhop td { padding: 0.5rem 0.8rem; border-bottom: 1px solid #e2e8f0; border-right: 1px solid #f1f5f9; color: #334155; }
+    .prose-dhop tr:last-child td { border-bottom: none; }
+    .prose-dhop mark { background: #fef08a; color: #713f12; padding: 0.05rem 0.25rem; border-radius: 0.25rem; }
+    .prose-dhop img { max-width: 100%; height: auto; border-radius: 0.5rem; border: 1px solid #e2e8f0; margin: 0.75rem 0; }
+    .prose-dhop a { color: #4f46e5; text-decoration: underline; text-underline-offset: 2px; }
+
+    /* Locked Read-Only Block */
+    .dhop-lock-block {
+      background: linear-gradient(to bottom right, #f8fafc, #f1f5f9);
+      border: 1px solid #cbd5e1;
+      border-left: 4px solid #334155;
+      border-radius: 0.6rem;
+      padding: 0.9rem 1.1rem 0.75rem 1.1rem;
+      margin: 1.1rem 0;
+    }
+    .dhop-lock-block.tampered {
+      background: #fef2f2;
+      border-color: #fca5a5;
+      border-left-color: #dc2626;
+    }
+
+    /* CriticMarkup Track Changes (Suggesting Mode) */
+    .critic-ins {
+      background: #dcfce7;
+      color: #14532d;
+      text-decoration: underline;
+      text-decoration-color: #16a34a;
+      text-decoration-thickness: 2px;
+      padding: 0.05rem 0.2rem;
+      border-radius: 0.25rem;
+    }
+    .critic-del {
+      background: #fee2e2;
+      color: #991b1b;
+      text-decoration: line-through;
+      text-decoration-color: #dc2626;
+      padding: 0.05rem 0.2rem;
+      border-radius: 0.25rem;
+    }
+    .critic-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.15rem;
+      margin-left: 0.25rem;
+      vertical-align: middle;
+    }
+    .critic-btn {
+      font-family: 'Inter', sans-serif;
+      font-size: 0.68rem;
+      font-weight: 700;
+      line-height: 1;
+      padding: 0.18rem 0.35rem;
+      border-radius: 0.25rem;
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: all 0.12s ease;
+    }
+    .critic-btn-accept { background: #16a34a; color: #fff; }
+    .critic-btn-accept:hover { background: #15803d; }
+    .critic-btn-reject { background: #ef4444; color: #fff; }
+    .critic-btn-reject:hover { background: #dc2626; }
+
+    /* Inline Comment Pills & Template Vars */
+    .dhop-comment-anchor {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.2rem;
+      background: #fef3c7;
+      color: #92400e;
+      border: 1px solid #fcd34d;
+      border-radius: 9999px;
+      padding: 0.02rem 0.48rem;
+      font-family: 'Inter', sans-serif;
+      font-size: 0.72rem;
+      font-weight: 600;
+      cursor: pointer;
+      vertical-align: middle;
+      margin: 0 0.12rem;
+    }
+    .dhop-comment-anchor:hover, .dhop-comment-anchor.active {
+      background: #fde68a;
+      border-color: #f59e0b;
+      box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.25);
+    }
+    .dhop-comment-anchor.resolved {
+      background: #ecfdf5;
+      color: #065f46;
+      border-color: #6ee7b7;
+      opacity: 0.85;
+    }
+    .dhop-var-pill {
+      display: inline-block;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.82em;
+      background: #eef2ff;
+      color: #4338ca;
+      border: 1px dashed #818cf8;
+      padding: 0.02rem 0.4rem;
+      border-radius: 0.35rem;
+      cursor: pointer;
+    }
+
+    /* Paginated Paper Sheet Mode */
+    .paper-canvas-bg {
+      background-color: #e2e8f0;
+      background-image: radial-gradient(#cbd5e1 1px, transparent 1px);
+      background-size: 16px 16px;
+    }
+    .paper-sheet {
+      background: #ffffff;
+      box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.12), 0 4px 10px -3px rgba(15, 23, 42, 0.06);
+      border: 1px solid #cbd5e1;
+      margin: 0 auto 1.75rem auto;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      transition: width 0.2s ease;
+    }
+    .paper-sheet.size-A4 { width: 100%; max-width: 794px; min-height: 1123px; padding: 56px 64px; }
+    .paper-sheet.size-Letter { width: 100%; max-width: 816px; min-height: 1056px; padding: 56px 64px; }
+
+    /* Dedicated Print / PDF Export Stylesheet */
+    @media print {
+      body { background: #ffffff !important; }
+      .no-print { display: none !important; }
+      #main-container { max-width: 100% !important; padding: 0 !important; margin: 0 !important; }
+      #workspace-grid { display: block !important; }
+      #pane-preview { border: none !important; box-shadow: none !important; background: #ffffff !important; width: 100% !important; }
+      #preview-scroll-area { max-height: none !important; overflow: visible !important; padding: 0 !important; background: #ffffff !important; }
+      .paper-sheet {
+        box-shadow: none !important;
+        border: none !important;
+        margin: 0 !important;
+        padding: 0.5in 0.6in !important;
+        max-width: 100% !important;
+        min-height: auto !important;
+        page-break-after: always;
+      }
+      .paper-sheet:last-child { page-break-after: auto; }
+      .critic-actions, .dhop-comment-anchor { display: none !important; }
+      .critic-del { display: none !important; }
+      .critic-ins { background: transparent !important; color: inherit !important; text-decoration: none !important; }
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-900 font-sans antialiased min-h-screen flex flex-col selection:bg-brand-100 selection:text-brand-900">
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="no-print fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none max-w-md w-full px-4 sm:px-0"></div>
+
+  <!-- Drag & Drop File Overlay -->
+  <div id="drop-overlay" class="no-print fixed inset-0 z-50 bg-brand-900/75 backdrop-blur-xs hidden items-center justify-center p-6">
+    <div class="bg-white rounded-2xl p-8 max-w-md w-full text-center shadow-2xl border-2 border-dashed border-brand-500">
+      <div class="w-14 h-14 rounded-2xl bg-brand-50 text-brand-600 flex items-center justify-center mx-auto mb-4">
+        <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/></svg>
+      </div>
+      <h3 class="text-lg font-bold text-slate-900">Drop File into docHop Studio</h3>
+      <p class="text-sm text-slate-500 mt-1">Drop a <code class="font-mono text-xs bg-slate-100 px-1.5 py-0.5 rounded">.dhop</code> / <code class="font-mono text-xs bg-slate-100 px-1.5 py-0.5 rounded">.dhop.html</code> document to open it, or drop an image (<code class="font-mono text-xs bg-slate-100 px-1.5 py-0.5 rounded">.png</code>, <code class="font-mono text-xs bg-slate-100 px-1.5 py-0.5 rounded">.jpg</code>, <code class="font-mono text-xs bg-slate-100 px-1.5 py-0.5 rounded">.webp</code>, <code class="font-mono text-xs bg-slate-100 px-1.5 py-0.5 rounded">.svg</code>) to embed it into the document.</p>
+    </div>
+  </div>
+
+  <!-- MODAL 1: Table Builder -->
+  <div id="table-modal" class="no-print fixed inset-0 z-40 bg-slate-900/50 backdrop-blur-xs hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-md w-full overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between bg-slate-50">
+        <h3 class="text-sm font-bold text-slate-900">Insert Markdown Table</h3>
+        <button data-close-modal="table-modal" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100">✕</button>
+      </div>
+      <div class="p-5 space-y-4 text-xs">
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block font-semibold text-slate-600 mb-1">Columns (1–8)</label>
+            <input id="tbl-cols" type="number" min="1" max="8" value="3" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-600 mb-1">Data Rows (1–20)</label>
+            <input id="tbl-rows" type="number" min="1" max="20" value="3" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+          </div>
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-600 mb-1">Column Alignment</label>
+          <select id="tbl-align" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white">
+            <option value="left">Left Aligned (:---)</option>
+            <option value="center">Center Aligned (:---:)</option>
+            <option value="right">Right Aligned (---:)</option>
+            <option value="mixed">Text Left, Last Column Right (Financial)</option>
+          </select>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button data-close-modal="table-modal" class="px-3.5 py-2 rounded-xl border border-slate-200 text-slate-600 font-semibold hover:bg-slate-50">Cancel</button>
+          <button id="btn-confirm-table" class="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold">Insert Table</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 2: Fillable Template Variables -->
+  <div id="vars-modal" class="no-print fixed inset-0 z-40 bg-slate-900/50 backdrop-blur-xs hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-lg w-full overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between bg-slate-50">
+        <div>
+          <h3 class="text-sm font-bold text-slate-900">Fill Document Template Fields</h3>
+          <p class="text-[11px] text-slate-500">Replaces <code class="font-mono">{{variable}}</code> placeholders across the body</p>
+        </div>
+        <button data-close-modal="vars-modal" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100">✕</button>
+      </div>
+      <div class="p-5 space-y-3 max-h-[65vh] overflow-y-auto" id="vars-form-container">
+        <!-- Populated dynamically -->
+      </div>
+      <div class="px-5 py-3.5 border-t border-slate-100 bg-slate-50 flex justify-end gap-2">
+        <button data-close-modal="vars-modal" class="px-3.5 py-2 rounded-xl border border-slate-200 text-slate-600 text-xs font-semibold hover:bg-white">Cancel</button>
+        <button id="btn-apply-vars" class="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold">Apply Values to Document</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 3: Page Setup & Document Properties -->
+  <div id="pagesetup-modal" class="no-print fixed inset-0 z-40 bg-slate-900/50 backdrop-blur-xs hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-lg w-full overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between bg-slate-50">
+        <h3 class="text-sm font-bold text-slate-900">Document Properties &amp; Page Setup</h3>
+        <button data-close-modal="pagesetup-modal" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100">✕</button>
+      </div>
+      <div class="p-5 space-y-3.5 text-xs">
+        <div>
+          <label class="block font-semibold text-slate-600 mb-1">Document Title</label>
+          <input id="prop-title" type="text" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block font-semibold text-slate-600 mb-1">Primary Author</label>
+            <input id="prop-author" type="text" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-600 mb-1">Paper Size</label>
+            <select id="prop-pagesize" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white">
+              <option value="A4">A4 (210 × 297 mm)</option>
+              <option value="Letter">US Letter (8.5 × 11 in)</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-600 mb-1">Running Page Header</label>
+          <input id="prop-header" type="text" placeholder="e.g. Suffolk Heritage Works | Contract Draft" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-600 mb-1">Running Page Footer (supports {page} and {pages})</label>
+          <input id="prop-footer" type="text" placeholder="e.g. Confidential — Page {page} of {pages}" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button data-close-modal="pagesetup-modal" class="px-3.5 py-2 rounded-xl border border-slate-200 text-slate-600 font-semibold hover:bg-slate-50">Cancel</button>
+          <button id="btn-save-pagesetup" class="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold">Save Properties</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 4: Commit & Forward -->
+  <div id="commit-modal" class="no-print fixed inset-0 z-40 bg-slate-900/50 backdrop-blur-xs hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-lg w-full overflow-hidden">
+      <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-lg bg-brand-600 text-white flex items-center justify-center font-mono text-xs font-bold">SHA</div>
+          <div>
+            <h3 class="text-base font-bold text-slate-900">Commit Revision &amp; Export</h3>
+            <p class="text-xs text-slate-500">Signs body + assets with SHA-256 &amp; appends to ---log</p>
+          </div>
+        </div>
+        <button data-close-modal="commit-modal" class="p-2 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100">✕</button>
+      </div>
+
+      <div class="p-6 space-y-4">
+        <div id="commit-validation-banner" class="hidden rounded-xl p-3.5 text-xs border"></div>
+
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Your Name &amp; Email</label>
+          <input id="commit-author" type="text" placeholder="e.g. Jordan Lee <jordan@company.com>" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Revision Action</label>
+            <select id="commit-action" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm bg-white">
+              <option value="edited">edited — Content updated</option>
+              <option value="reviewed">reviewed — Redlines / comments</option>
+              <option value="approved">approved — Signed off</option>
+              <option value="signed-off">signed-off — Final execution</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Document Status</label>
+            <select id="commit-status" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm bg-white">
+              <option value="open-for-edit">open-for-edit</option>
+              <option value="in-review">in-review</option>
+              <option value="approved">approved</option>
+              <option value="final-locked">final-locked</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Change Log Summary Note</label>
+          <textarea id="commit-note" rows="2" placeholder="Summarize edits, accepted changes, or approvals for the next recipient..." class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"></textarea>
+        </div>
+
+        <div class="bg-slate-50 rounded-xl p-3.5 border border-slate-200/80 space-y-1.5">
+          <div class="flex items-center justify-between text-xs">
+            <span class="text-slate-500 font-medium">Next Revision Number</span>
+            <span id="commit-next-rev" class="font-mono font-semibold text-slate-800">rev: 3</span>
+          </div>
+          <div class="flex items-center justify-between text-xs">
+            <span class="text-slate-500 font-medium">Canonical Body + Assets SHA-256</span>
+            <span id="commit-preview-hash" class="font-mono text-[11px] text-brand-700 truncate max-w-[230px]">calculating...</span>
+          </div>
+          <div class="flex items-center justify-between text-xs">
+            <span class="text-slate-500 font-medium">Protected Sections Integrity</span>
+            <span id="commit-lock-status" class="font-mono text-[11px] font-semibold text-emerald-700">Intact</span>
+          </div>
+        </div>
+
+        <div class="pt-1 flex flex-col sm:flex-row gap-2.5">
+          <button id="btn-commit-dhop" class="flex-1 bg-brand-600 hover:bg-brand-700 text-white font-semibold text-sm py-2.5 px-4 rounded-xl shadow-xs transition flex items-center justify-center gap-2">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+            Download .dhop
+          </button>
+          <button id="btn-commit-html" class="flex-1 bg-slate-900 hover:bg-slate-800 text-white font-semibold text-sm py-2.5 px-4 rounded-xl shadow-xs transition flex items-center justify-center gap-2" title="Self-contained browser bundle with embedded studio">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4"/></svg>
+            Download .dhop.html
+          </button>
+        </div>
+        <button id="btn-commit-only" class="w-full text-xs font-medium text-slate-500 hover:text-slate-800 py-1 transition">
+          Commit to workspace only (without downloading file)
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOP APPLICATION BAR -->
+  <header class="no-print bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-[1680px] mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
+      <!-- Brand + Editable Document Title -->
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-brand-600 to-indigo-800 text-white flex items-center justify-center font-mono font-bold text-xs shadow-xs shrink-0">
+          .dh
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <input id="header-title-input" type="text" value="Contractor Services Agreement" class="font-bold text-slate-900 tracking-tight text-sm sm:text-base bg-transparent hover:bg-slate-100 focus:bg-white focus:ring-2 focus:ring-brand-500 rounded-md px-1.5 py-0.5 -ml-1.5 truncate max-w-[220px] sm:max-w-[340px] focus:outline-none" title="Click to rename document" />
+            <span class="hidden md:inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-mono font-medium bg-slate-100 text-slate-600 border border-slate-200" id="header-doc-id">doc-94c11a08</span>
+          </div>
+          <div class="flex items-center gap-2 text-[11px] text-slate-500">
+            <span class="font-mono">docHop v1.2</span>
+            <span>&bull;</span>
+            <span id="header-rev-badge" class="font-semibold text-slate-700">Rev 2</span>
+            <span>&bull;</span>
+            <span id="header-status-pill" class="font-medium text-brand-700">in-review</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Center View Mode Switcher -->
+      <div class="hidden md:flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200/80">
+        <button data-layout="split" class="layout-btn active px-3 py-1 rounded-lg text-xs font-semibold bg-white text-slate-900 shadow-2xs transition">Split (Source + Doc)</button>
+        <button data-layout="preview" class="layout-btn px-3 py-1 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition">Word Processor View</button>
+        <button data-layout="raw" class="layout-btn px-3 py-1 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition">Raw .dhop Source</button>
+      </div>
+
+      <!-- Right File & Export Controls -->
+      <div class="flex items-center gap-2 shrink-0">
+        <label class="cursor-pointer inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition" title="Open .dhop, .dhop.html, .pdoc, or .txt">
+          <svg class="w-3.5 h-3.5 text-slate-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 19a2 2 0 01-2-2V7a2 2 0 012-2h4l2 2h4a2 2 0 012 2v1M5 19h14a2 2 0 002-2v-5a2 2 0 00-2-2H9a2 2 0 00-2 2v5a2 2 0 01-2 2z"/></svg>
+          <span class="hidden sm:inline">Open</span>
+          <input id="file-input" type="file" accept=".dhop,.pdoc,.txt,.html,.md" class="hidden" />
+        </label>
+
+        <div class="relative">
+          <button id="btn-preset-menu" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition">
+            <span>Samples</span>
+            <svg class="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+          </button>
+          <div id="preset-dropdown" class="hidden absolute right-0 mt-1.5 w-64 bg-white rounded-xl shadow-xl border border-slate-200 py-1.5 z-40">
+            <button id="btn-load-contract" class="w-full text-left px-3.5 py-2 text-xs hover:bg-slate-50 flex flex-col">
+              <span class="font-semibold text-slate-800">Heritage Works Contract (v1.2)</span>
+              <span class="text-slate-500 text-[11px]">Locked fee table, redlines, diagram &amp; fields</span>
+            </button>
+            <button id="btn-load-blank" class="w-full text-left px-3.5 py-2 text-xs hover:bg-slate-50 flex flex-col border-t border-slate-100">
+              <span class="font-semibold text-slate-800">Blank A4 Document</span>
+              <span class="text-slate-500 text-[11px]">Clean starter template with page headers</span>
+            </button>
+          </div>
+        </div>
+
+        <button id="btn-print-pdf" class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition" title="Print or Save as Paginated PDF">
+          <svg class="w-3.5 h-3.5 text-slate-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+          <span>Print / PDF</span>
+        </button>
+
+        <button id="btn-open-commit" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold shadow-xs transition">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
+          <span>Commit &amp; Forward</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- WORD PROCESSOR FORMATTING RIBBON -->
+    <div class="bg-slate-50 border-t border-slate-200 px-4 sm:px-6 py-1.5 flex flex-wrap items-center gap-1.5 overflow-x-auto">
+      <!-- Block Style Selector -->
+      <select id="fmt-heading" class="text-xs font-semibold bg-white border border-slate-200 rounded-lg px-2 py-1 text-slate-700 focus:outline-none focus:ring-1 focus:ring-brand-500" title="Paragraph / Heading Style">
+        <option value="p">Normal Text</option>
+        <option value="h1">Heading 1</option>
+        <option value="h2">Heading 2</option>
+        <option value="h3">Heading 3</option>
+        <option value="quote">Blockquote</option>
+      </select>
+
+      <div class="h-4 w-px bg-slate-300 mx-0.5"></div>
+
+      <!-- Inline Text Formatting -->
+      <div class="flex items-center bg-white border border-slate-200 rounded-lg p-0.5">
+        <button data-fmt="bold" class="fmt-btn px-2 py-1 rounded text-xs font-bold text-slate-700 hover:bg-slate-100" title="Bold (**text**)">B</button>
+        <button data-fmt="italic" class="fmt-btn px-2 py-1 rounded text-xs italic font-serif text-slate-700 hover:bg-slate-100" title="Italic (*text*)">I</button>
+        <button data-fmt="underline" class="fmt-btn px-2 py-1 rounded text-xs underline text-slate-700 hover:bg-slate-100" title="Underline (<u>text</u>)">U</button>
+        <button data-fmt="strike" class="fmt-btn px-2 py-1 rounded text-xs line-through text-slate-700 hover:bg-slate-100" title="Strikethrough (~~text~~)">S</button>
+        <button data-fmt="highlight" class="fmt-btn px-2 py-1 rounded text-xs bg-yellow-100 text-amber-900 font-semibold hover:bg-yellow-200 mx-0.5" title="Highlight (==text==)">H</button>
+        <button data-fmt="code" class="fmt-btn px-2 py-1 rounded text-xs font-mono text-slate-700 hover:bg-slate-100" title="Inline Code (`code`)">&lt;/&gt;</button>
+      </div>
+
+      <!-- Lists & Checklists -->
+      <div class="flex items-center bg-white border border-slate-200 rounded-lg p-0.5">
+        <button data-fmt="ul" class="fmt-btn px-2 py-1 rounded text-xs text-slate-700 hover:bg-slate-100" title="Bulleted List">&bull; List</button>
+        <button data-fmt="ol" class="fmt-btn px-2 py-1 rounded text-xs text-slate-700 hover:bg-slate-100" title="Numbered List">1. List</button>
+        <button data-fmt="task" class="fmt-btn px-2 py-1 rounded text-xs text-slate-700 hover:bg-slate-100" title="Interactive Checklist">☑ Task</button>
+      </div>
+
+      <!-- Rich Inserts -->
+      <div class="flex items-center bg-white border border-slate-200 rounded-lg p-0.5">
+        <button id="btn-open-table" class="px-2 py-1 rounded text-xs font-medium text-slate-700 hover:bg-slate-100" title="Insert Table">⊞ Table</button>
+        <label class="cursor-pointer px-2 py-1 rounded text-xs font-medium text-slate-700 hover:bg-slate-100" title="Embed Image (auto-compressed to ---assets)">
+          🖼 Image
+          <input id="image-upload-input" type="file" accept="image/*" class="hidden" />
+        </label>
+        <button data-insert="footnote" class="insert-btn px-2 py-1 rounded text-xs font-medium text-slate-700 hover:bg-slate-100" title="Insert Footnote">[^1] Note</button>
+        <button data-insert="toc" class="insert-btn px-2 py-1 rounded text-xs font-medium text-slate-700 hover:bg-slate-100" title="Insert Auto Table of Contents">📑 TOC</button>
+        <button data-insert="var" class="insert-btn px-2 py-1 rounded text-xs font-medium text-indigo-700 hover:bg-indigo-50" title="Insert Fillable Template Field">{{Field}}</button>
+        <button data-insert="lock" class="insert-btn px-2 py-1 rounded text-xs font-medium text-slate-700 hover:bg-slate-100" title="Insert Read-Only Locked Section">🔒 Lock</button>
+        <button data-insert="comment" class="insert-btn px-2 py-1 rounded text-xs font-medium text-amber-800 hover:bg-amber-50" title="Insert Inline Comment Anchor">💬 Comment</button>
+      </div>
+
+      <div class="h-4 w-px bg-slate-300 mx-0.5"></div>
+
+      <!-- Suggesting Mode (Track Changes) & Bulk Accept/Reject -->
+      <div class="flex items-center gap-1 bg-white border border-slate-200 rounded-lg p-0.5">
+        <button id="btn-toggle-suggesting" class="px-2.5 py-1 rounded text-xs font-semibold text-slate-700 hover:bg-slate-100 flex items-center gap-1.5 transition" title="Toggle CriticMarkup Track Changes">
+          <span id="suggesting-dot" class="w-2 h-2 rounded-full bg-slate-300"></span>
+          <span id="suggesting-label">Editing</span>
+        </button>
+        <button id="btn-accept-all-changes" class="hidden px-2 py-1 rounded text-[11px] font-semibold bg-emerald-50 text-emerald-700 hover:bg-emerald-100" title="Accept all tracked changes">✓ Accept All</button>
+        <button id="btn-reject-all-changes" class="hidden px-2 py-1 rounded text-[11px] font-semibold bg-red-50 text-red-700 hover:bg-red-100" title="Reject all tracked changes">✕ Reject All</button>
+      </div>
+
+      <!-- Right Utility Toggles: Fill Fields, Page View, Font Family, Page Setup -->
+      <div class="ml-auto flex items-center gap-1.5">
+        <button id="btn-open-vars" class="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-semibold transition flex items-center gap-1">
+          <span>Fill Fields</span>
+          <span id="vars-count-badge" class="px-1.5 py-0.2 rounded-full bg-indigo-600 text-white text-[10px] font-mono">0</span>
+        </button>
+
+        <button id="btn-toggle-pageview" class="px-2.5 py-1 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-semibold transition" title="Toggle Paginated A4/Letter Sheet View vs Continuous Scroll">
+          📄 Page View
+        </button>
+
+        <button id="btn-toggle-font" class="px-2.5 py-1 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-semibold transition" title="Switch between Sans-Serif and Editorial Serif typography">
+          Aa Serif
+        </button>
+
+        <button id="btn-open-pagesetup" class="px-2.5 py-1 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-semibold transition" title="Configure Paper Size, Running Headers & Footers">
+          ⚙ Page Setup
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- INTEGRITY & TAMPER RIBBON -->
+  <div id="integrity-ribbon" class="no-print bg-emerald-50 border-b border-emerald-200 px-4 sm:px-6 py-1.5 text-xs flex flex-wrap items-center justify-between gap-2">
+    <div class="flex items-center gap-2 text-emerald-900">
+      <span id="integrity-dot" class="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
+      <span id="integrity-message" class="font-medium">SHA-256 Verified — Body &amp; assets match latest committed revision.</span>
+    </div>
+    <div class="flex items-center gap-3 text-[11px] font-mono text-emerald-800">
+      <span id="word-count-badge" class="font-sans text-slate-600">0 words</span>
+      <span>&bull;</span>
+      <span id="ribbon-hash" title="Live SHA-256 of normalized body + assets">sha256: ...</span>
+      <button id="btn-copy-raw" class="underline hover:text-emerald-950 font-sans font-semibold">Copy Raw .dhop</button>
+    </div>
+  </div>
+
+  <!-- MAIN WORKSPACE -->
+  <main id="main-container" class="flex-1 max-w-[1680px] w-full mx-auto px-4 sm:px-6 py-4 flex flex-col">
+    <div id="workspace-grid" class="grid grid-cols-1 lg:grid-cols-12 gap-4 flex-1 items-start">
+
+      <!-- PANE 1: RAW .DHOP SOURCE EDITOR -->
+      <div id="pane-raw" class="no-print lg:col-span-4 bg-white rounded-2xl border border-slate-200 shadow-2xs flex flex-col overflow-hidden">
+        <div class="px-4 py-2 border-b border-slate-200 bg-slate-50 flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-slate-600">Raw .dhop Markup</span>
+            <span id="suggesting-source-hint" class="hidden text-[10px] font-semibold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800">Suggesting Mode Active</span>
+          </div>
+          <span id="raw-line-count" class="text-[11px] font-mono text-slate-500">0 lines</span>
+        </div>
+        <textarea id="raw-editor" spellcheck="false" class="w-full h-[720px] p-4 font-mono text-[12px] leading-relaxed text-slate-800 bg-white focus:outline-none resize-y" placeholder="---dhop&#10;version: 1.2&#10;..."></textarea>
+      </div>
+
+      <!-- PANE 2: WORD PROCESSOR DOCUMENT CANVAS -->
+      <div id="pane-preview" class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 shadow-2xs flex flex-col overflow-hidden">
+        <div class="no-print px-4 py-2 border-b border-slate-200 bg-slate-50 flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-slate-600">Document Canvas</span>
+            <span id="canvas-mode-label" class="text-[11px] text-slate-500">Paginated A4 Sheet</span>
+          </div>
+          <span class="text-[11px] text-slate-500">Click checkboxes, variables &amp; tracked edits</span>
+        </div>
+
+        <div id="preview-scroll-area" class="p-4 sm:p-6 paper-canvas-bg overflow-y-auto max-h-[720px]">
+          <div id="paper-sheet-container" class="paper-sheet size-A4">
+            <div>
+              <!-- Running Header -->
+              <div id="sheet-running-header" class="flex items-center justify-between text-[11px] text-slate-400 border-b border-slate-200/80 pb-2 mb-6 font-mono">
+                <span id="sheet-header-left">Suffolk Heritage Works | Contract Draft</span>
+                <span id="sheet-header-right">doc-94c11a08</span>
+              </div>
+
+              <!-- Document Body Content -->
+              <div id="preview-body" class="prose-dhop">
+                <!-- Rendered dynamically -->
+              </div>
+            </div>
+
+            <!-- Running Footer -->
+            <div id="sheet-running-footer" class="flex items-center justify-between text-[11px] text-slate-400 border-t border-slate-200/80 pt-2.5 mt-10 font-mono">
+              <span id="sheet-footer-left">Page 1 of 1</span>
+              <span id="sheet-footer-right">SHA-256 Verified</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- PANE 3: MULTI-TAB INSPECTOR SIDEBAR (COMMENTS / HISTORY / ASSETS / VALIDATOR) -->
+      <div id="pane-inspector" class="no-print lg:col-span-3 bg-white rounded-2xl border border-slate-200 shadow-2xs flex flex-col overflow-hidden">
+        <!-- Sidebar Tabs -->
+        <div class="grid grid-cols-4 border-b border-slate-200 bg-slate-50 text-[11px] font-semibold">
+          <button data-insp-tab="comments" class="insp-tab active py-2.5 px-1 text-center border-b-2 border-brand-600 text-brand-700 bg-white">
+            Threads <span id="badge-comments" class="font-mono text-[10px] opacity-80">(0)</span>
+          </button>
+          <button data-insp-tab="history" class="insp-tab py-2.5 px-1 text-center border-b-2 border-transparent text-slate-600 hover:text-slate-900">
+            Log <span id="badge-logs" class="font-mono text-[10px] opacity-80">(0)</span>
+          </button>
+          <button data-insp-tab="assets" class="insp-tab py-2.5 px-1 text-center border-b-2 border-transparent text-slate-600 hover:text-slate-900">
+            Assets <span id="badge-assets" class="font-mono text-[10px] opacity-80">(0)</span>
+          </button>
+          <button data-insp-tab="validator" class="insp-tab py-2.5 px-1 text-center border-b-2 border-transparent text-slate-600 hover:text-slate-900">
+            Audit <span id="badge-diag" class="font-mono text-[10px] text-emerald-700">OK</span>
+          </button>
+        </div>
+
+        <!-- TAB 1: COMMENTS & REVIEW THREADS -->
+        <div id="insp-panel-comments" class="flex-1 flex flex-col">
+          <div class="p-3 border-b border-slate-200 bg-slate-50/70 space-y-2">
+            <input id="new-comment-author" type="text" placeholder="Your name (e.g. Sarah Jenkins)" class="w-full text-xs rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 focus:outline-none focus:ring-1 focus:ring-brand-500" />
+            <input id="new-comment-quote" type="text" placeholder="Target phrase in document (optional)" class="w-full text-xs rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 focus:outline-none focus:ring-1 focus:ring-brand-500" />
+            <textarea id="new-comment-text" rows="2" placeholder="Add review comment or question..." class="w-full text-xs rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 focus:outline-none focus:ring-1 focus:ring-brand-500"></textarea>
+            <button id="btn-add-comment" class="w-full py-1.5 px-3 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition">
+              + Add Inline Comment Thread
+            </button>
+          </div>
+          <div id="comments-list" class="p-3 space-y-2.5 overflow-y-auto max-h-[520px]">
+            <!-- Populated dynamically -->
+          </div>
+        </div>
+
+        <!-- TAB 2: REVISION HISTORY (SHA-256 LOG) -->
+        <div id="insp-panel-history" class="hidden p-3.5 space-y-3 overflow-y-auto max-h-[670px]">
+          <div class="flex items-center justify-between text-xs pb-2 border-b border-slate-100">
+            <span class="font-bold text-slate-800">Append-Only Revision Log</span>
+            <span id="diff-summary-pill" class="font-mono text-[10px] px-2 py-0.5 rounded bg-slate-100 text-slate-600">+0 / -0 lines</span>
+          </div>
+          <div id="changelog-timeline" class="space-y-3">
+            <!-- Populated dynamically -->
+          </div>
+        </div>
+
+        <!-- TAB 3: EMBEDDED ASSETS MANAGER -->
+        <div id="insp-panel-assets" class="hidden p-3.5 space-y-3 overflow-y-auto max-h-[670px]">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-slate-800">Embedded Document Assets</span>
+            <label class="cursor-pointer px-2.5 py-1 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-[11px] font-semibold">
+              + Upload Image
+              <input id="sidebar-image-input" type="file" accept="image/*" class="hidden" />
+            </label>
+          </div>
+          <p class="text-[11px] text-slate-500">Images are auto-compressed and stored inside <code class="font-mono bg-slate-100 px-1 rounded">---assets</code> so the <code class="font-mono bg-slate-100 px-1 rounded">.dhop</code> file stays single-file and offline-ready.</p>
+          <div id="assets-list" class="space-y-2.5">
+            <!-- Populated dynamically -->
+          </div>
+        </div>
+
+        <!-- TAB 4: STRICT VALIDATOR & SPEC -->
+        <div id="insp-panel-validator" class="hidden p-3.5 space-y-3 overflow-y-auto max-h-[670px]">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-slate-800">docHop v1.2 Validator</span>
+            <button id="btn-export-json" class="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-semibold">Export JSON</button>
+          </div>
+          <div id="validator-diagnostics" class="space-y-2">
+            <!-- Populated dynamically -->
+          </div>
+          <div class="pt-2 border-t border-slate-100">
+            <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Canonical AST Summary</div>
+            <pre id="ast-json-preview" class="bg-slate-900 text-slate-100 p-3 rounded-xl text-[10.5px] font-mono overflow-x-auto max-h-[260px]"></pre>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </main>
+
+  <!-- Self-Contained Polyglot Payload Container -->
+  <script id="dochop-embedded-payload" type="text/dochop"></script>
+
+  <script>
+    // =========================================================================
+    // 1. RICH SAMPLE & BLANK DOCHOP v1.2 DOCUMENTS
+    // =========================================================================
+    const SAMPLE_CONTRACT_DHOP = `---dhop
+version: 1.2
+id: doc-94c11a08
+title: Contractor Services Agreement
+created: 2026-11-30T21:15:00Z
+author: Ian Hopgood <ian@hopgood.uk>
+status: in-review
+page_size: A4
+header: Suffolk Heritage Works | Contractor Agreement
+footer: Confidential — Page {page} of {pages}
+---
+
+---body
+# Contractor Services Agreement
+
+[[toc]]
+
+## 1. Parties & Engagement
+This Agreement is entered into on =={{effective_date}}== between **Suffolk Heritage Works Ltd** (*"Client"*) and **{{contractor_name}}** (*"Contractor"*) regarding restoration works at **{{site_location}}**[^1].
+
+## 2. Approved Milestone Fee Schedule
+:::lock id="fee-schedule-v1" by="Commercial Director" reason="Approved Fixed-Price Tender Schedule"
+| Milestone | Deliverable Description | Target Date | Fee (GBP) |
+| :--- | :--- | :--- | ---: |
+| M1 | Structural timber survey & moisture report | 2027-01-12 | £1,200.00 |
+| M2 | Oak gearing workshop fabrication & dry fit | 2027-02-04 | £3,400.00 |
+| M3 | On-site installation & commissioning sign-off | 2027-02-19 | £1,850.00 |
+:::
+
+## 3. Site Access & Working Hours
+Standard site access is permitted {--Monday to Friday--}{++Tuesday to Saturday++} between **08:00 and 17:00**, coordinated with the harbour warden [[@c1]].
+
+![Site Access & Crane Zone Diagram](asset:site-diagram)
+
+## 4. Pre-Commencement Checklist
+- [x] Public liability insurance certificate (£5M minimum) verified
+- [x] Risk Assessment & Method Statement (RAMS) uploaded
+- [ ] Tidal window crane permit countersigned by {{contractor_name}} [[@c2]]
+
+> **Note:** Any variation exceeding 5% of the locked Milestone Fee Schedule requires a signed Change Order appended to this docHop envelope.
+
+[^1]: Subject to river tide window inspection and local heritage officer clearance.
+---
+
+---assets
+site-diagram: data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22680%22%20height%3D%22150%22%20viewBox%3D%220%200%20680%20150%22%3E%3Crect%20width%3D%22680%22%20height%3D%22150%22%20rx%3D%2210%22%20fill%3D%22%23f8fafc%22%20stroke%3D%22%23cbd5e1%22%2F%3E%3Crect%20x%3D%2228%22%20y%3D%2232%22%20width%3D%22180%22%20height%3D%2286%22%20rx%3D%228%22%20fill%3D%22%23e0e7ff%22%20stroke%3D%22%236366f1%22%2F%3E%3Ctext%20x%3D%22118%22%20y%3D%2272%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20font-weight%3D%22bold%22%20fill%3D%22%23312e81%22%20text-anchor%3D%22middle%22%3EWorkshop%20Bay%20A%3C%2Ftext%3E%3Ctext%20x%3D%22118%22%20y%3D%2290%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22%234338ca%22%20text-anchor%3D%22middle%22%3EDry%20Fit%20%26%20Inspection%3C%2Ftext%3E%3Cpath%20d%3D%22M216%2075%20L278%2075%22%20stroke%3D%22%2364748b%22%20stroke-width%3D%222%22%20stroke-dasharray%3D%224%204%22%2F%3E%3Crect%20x%3D%22286%22%20y%3D%2232%22%20width%3D%22180%22%20height%3D%2286%22%20rx%3D%228%22%20fill%3D%22%23dcfce7%22%20stroke%3D%22%2316a34a%22%2F%3E%3Ctext%20x%3D%22376%22%20y%3D%2272%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20font-weight%3D%22bold%22%20fill%3D%22%2314532d%22%20text-anchor%3D%22middle%22%3EQuayside%20Crane%20Zone%3C%2Ftext%3E%3Ctext%20x%3D%22376%22%20y%3D%2290%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22%2315803d%22%20text-anchor%3D%22middle%22%3ESat%20Access%2008%3A00-17%3A00%3C%2Ftext%3E%3Cpath%20d%3D%22M474%2075%20L522%2075%22%20stroke%3D%22%2364748b%22%20stroke-width%3D%222%22%20stroke-dasharray%3D%224%204%22%2F%3E%3Crect%20x%3D%22530%22%20y%3D%2232%22%20width%3D%22122%22%20height%3D%2286%22%20rx%3D%228%22%20fill%3D%22%23fef3c7%22%20stroke%3D%22%23d97706%22%2F%3E%3Ctext%20x%3D%22591%22%20y%3D%2272%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20font-weight%3D%22bold%22%20fill%3D%22%2378350f%22%20text-anchor%3D%22middle%22%3EMill%20House%3C%2Ftext%3E%3Ctext%20x%3D%22591%22%20y%3D%2290%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22%2392400e%22%20text-anchor%3D%22middle%22%3EFinal%20Sign-Off%3C%2Ftext%3E%3C%2Fsvg%3E
+---
+
+---comments
+id: c1
+status: open
+quote: coordinated with the harbour warden
+- 2026-11-30T21:42:00Z | Claire Vance (Legal): Proposed shifting working window to Tuesday–Saturday to avoid Monday grain deliveries. Please accept or counter.
+
+id: c2
+status: open
+quote: Tidal window crane permit
+- 2026-11-30T21:50:00Z | Ian Hopgood: Fill in contractor details using the "Fill Fields" button before signing off.
+---
+
+---log
+rev: 1
+at: 2026-11-30T21:15:00Z
+by: Ian Hopgood <ian@hopgood.uk>
+action: created
+note: Initial contract draft with locked milestone fee schedule and site access diagram.
+sha256: pending
+
+rev: 2
+at: 2026-11-30T21:45:00Z
+by: Claire Vance <claire@vancelegal.co.uk>
+action: reviewed
+note: Suggested Tuesday-Saturday site access hours in Section 3 and opened comment thread c1.
+sha256: pending
+---`;
+
+    const BLANK_DHOP = `---dhop
+version: 1.2
+id: doc-${Math.random().toString(16).slice(2, 10)}
+title: Untitled Document
+created: ${new Date().toISOString().replace(/\.\d{3}Z$/, 'Z')}
+author: Your Name <you@example.com>
+status: open-for-edit
+page_size: A4
+header: Untitled Document
+footer: Page {page} of {pages}
+---
+
+---body
+# Untitled Document
+
+Start typing here, or use the **Word Processor Ribbon** above to format text, build tables, embed compressed images, toggle **Suggesting Mode**, or lock approved sections.
+
+## Action Items
+- [ ] Draft executive summary
+- [ ] Review figures with stakeholders
+---
+
+---assets
+---
+
+---comments
+---
+
+---log
+rev: 1
+at: ${new Date().toISOString().replace(/\.\d{3}Z$/, 'Z')}
+by: Your Name <you@example.com>
+action: created
+note: Initial document creation.
+sha256: pending
+---`;
+
+    // =========================================================================
+    // 2. APPLICATION STATE
+    // =========================================================================
+    const state = {
+      rawText: '',
+      baselineDigestInput: '',
+      baselineBody: '',
+      baselineLockedBlocks: [],
+      parsed: null,
+      liveHash: '',
+      layout: 'split',
+      pageView: true,
+      serifFont: false,
+      suggestingMode: false,
+      activeInspectorTab: 'comments',
+      selectedCommentId: null,
+      lastRawSelection: { start: 0, end: 0, text: '' }
+    };
+
+    // =========================================================================
+    // 3. CANONICALIZATION & WEB CRYPTO SHA-256 ENGINE
+    // =========================================================================
+    function normalizeText(text) {
+      return (text || '')
+        .replace(/\r\n/g, '\n')
+        .split('\n')
+        .map(line => line.replace(/[ \t]+$/g, ''))
+        .join('\n')
+        .trim();
+    }
+
+    function buildCanonicalDigestInput(bodyText, assetsMap) {
+      const normBody = normalizeText(bodyText);
+      const sortedAssetKeys = Object.keys(assetsMap || {}).sort();
+      const normAssets = sortedAssetKeys.map(k => `${k}:${(assetsMap[k] || '').trim()}`).join('\n');
+      return normAssets ? `${normBody}\n---assets---\n${normAssets}` : normBody;
+    }
+
+    async function sha256Hex(canonicalStr) {
+      const data = new TextEncoder().encode(canonicalStr);
+      const hashBuffer = await crypto.subtle.digest('SHA-256', data);
+      return Array.from(new Uint8Array(hashBuffer))
+        .map(b => b.toString(16).padStart(2, '0'))
+        .join('');
+    }
+
+    // =========================================================================
+    // 4. STRICT DOCHOP v1.2 PARSER & VALIDATOR
+    // =========================================================================
+    function extractLockedBlocks(bodyText) {
+      const blocks = [];
+      const lines = (bodyText || '').split('\n');
+      let inLock = false;
+      let current = null;
+
+      lines.forEach((line, idx) => {
+        const openMatch = line.match(/^:::lock(?:\s+(.*))?$/);
+        if (!inLock && openMatch) {
+          inLock = true;
+          const attrStr = openMatch[1] || '';
+          current = {
+            id: (attrStr.match(/id="([^"]+)"/) || [])[1] || `lock-${blocks.length + 1}`,
+            by: (attrStr.match(/by="([^"]+)"/) || [])[1] || 'Author',
+            reason: (attrStr.match(/reason="([^"]+)"/) || [])[1] || 'Protected Section',
+            startLine: idx + 1,
+            lines: []
+          };
+        } else if (inLock && line.trim() === ':::') {
+          current.content = current.lines.join('\n');
+          current.normalized = normalizeText(current.content);
+          blocks.push(current);
+          inLock = false;
+          current = null;
+        } else if (inLock && current) {
+          current.lines.push(line);
+        }
+      });
+
+      return { blocks, unclosedLock: inLock };
+    }
+
+    function parseDocHop(raw) {
+      const diagnostics = [];
+      const text = (raw || '').replace(/\r\n/g, '\n');
+      const lines = text.split('\n');
+
+      const sections = {
+        dhop: { found: false, startLine: 0, raw: '' },
+        body: { found: false, startLine: 0, raw: '' },
+        assets: { found: false, startLine: 0, raw: '' },
+        comments: { found: false, startLine: 0, raw: '' },
+        log: { found: false, startLine: 0, raw: '' }
+      };
+
+      let currentSection = null;
+      let buffer = [];
+      let inCodeFence = false;
+
+      for (let i = 0; i < lines.length; i++) {
+        const line = lines[i];
+        const trimmed = line.trim();
+
+        if (currentSection === 'body' && trimmed.startsWith('```')) {
+          inCodeFence = !inCodeFence;
+        }
+
+        if (!inCodeFence && /^---(dhop|pdoc|body|assets|comments|log)$/.test(trimmed)) {
+          if (currentSection) {
+            diagnostics.push({
+              level: 'warning',
+              line: i + 1,
+              message: `Section '---${currentSection}' was not closed with '---' before '${trimmed}'.`
+            });
+            sections[currentSection].raw = buffer.join('\n');
+          }
+          const rawName = trimmed.slice(3);
+          const secName = rawName === 'pdoc' ? 'dhop' : rawName;
+          currentSection = secName;
+          sections[secName].found = true;
+          sections[secName].startLine = i + 1;
+          buffer = [];
+        } else if (!inCodeFence && currentSection && trimmed === '---') {
+          sections[currentSection].raw = buffer.join('\n');
+          currentSection = null;
+          buffer = [];
+        } else if (currentSection) {
+          buffer.push(line);
+        }
+      }
+
+      if (currentSection) {
+        diagnostics.push({
+          level: 'error',
+          line: lines.length,
+          message: `Unclosed section '---${currentSection}'. Expected closing '---'.`
+        });
+        sections[currentSection].raw = buffer.join('\n');
+      }
+
+      ['dhop', 'body', 'log'].forEach(req => {
+        if (!sections[req].found) {
+          diagnostics.push({ level: 'error', line: 1, message: `Missing required section '---${req}'.` });
+        }
+      });
+
+      // Parse ---dhop metadata
+      const meta = {};
+      if (sections.dhop.found) {
+        sections.dhop.raw.split('\n').forEach((line, idx) => {
+          const t = line.trim();
+          if (!t) return;
+          const colonIdx = t.indexOf(':');
+          if (colonIdx === -1) {
+            diagnostics.push({
+              level: 'error',
+              line: sections.dhop.startLine + idx + 1,
+              message: `Malformed header line (expected 'key: value'): "${t}"`
+            });
+          } else {
+            meta[t.slice(0, colonIdx).trim()] = t.slice(colonIdx + 1).trim();
+          }
+        });
+
+        if (meta.created && isNaN(Date.parse(meta.created))) {
+          diagnostics.push({ level: 'error', line: sections.dhop.startLine, message: `Invalid ISO timestamp in 'created': "${meta.created}"` });
+        }
+      }
+
+      // Parse ---assets
+      const assets = {};
+      if (sections.assets.found && sections.assets.raw.trim()) {
+        sections.assets.raw.split('\n').forEach(line => {
+          const t = line.trim();
+          if (!t) return;
+          const idx = t.indexOf(':');
+          if (idx > -1) {
+            assets[t.slice(0, idx).trim()] = t.slice(idx + 1).trim();
+          }
+        });
+      }
+
+      // Parse ---body & check locks + asset references
+      const bodyRaw = sections.body.raw || '';
+      const lockInfo = extractLockedBlocks(bodyRaw);
+      if (lockInfo.unclosedLock) {
+        diagnostics.push({ level: 'error', line: sections.body.startLine, message: `Unclosed ':::lock' directive inside ---body.` });
+      }
+
+      const tamperedLockIds = new Set();
+      if (state.baselineLockedBlocks && state.baselineLockedBlocks.length > 0) {
+        state.baselineLockedBlocks.forEach(baseLock => {
+          const match = lockInfo.blocks.find(b => b.id === baseLock.id);
+          if (!match) {
+            tamperedLockIds.add(baseLock.id);
+            diagnostics.push({ level: 'error', line: sections.body.startLine, message: `Locked section '${baseLock.id}' was deleted!` });
+          } else if (match.normalized !== baseLock.normalized) {
+            tamperedLockIds.add(baseLock.id);
+            diagnostics.push({ level: 'error', line: sections.body.startLine + match.startLine, message: `Locked section '${baseLock.id}' was modified without authorization!` });
+          }
+        });
+      }
+
+      // Validate asset: references
+      const assetRefs = [...bodyRaw.matchAll(/\(asset:([a-zA-Z0-9_-]+)\)/g)].map(m => m[1]);
+      assetRefs.forEach(aid => {
+        if (!assets[aid]) {
+          diagnostics.push({ level: 'warning', line: sections.body.startLine, message: `Broken image reference '(asset:${aid})' not found in ---assets.` });
+        }
+      });
+
+      // Parse ---comments
+      const comments = [];
+      if (sections.comments.found && sections.comments.raw.trim()) {
+        const blocks = sections.comments.raw.trim().split(/\n\s*\n/);
+        blocks.forEach((block, bIdx) => {
+          const cLines = block.split('\n').map(l => l.trim()).filter(Boolean);
+          const thread = { id: `c${bIdx + 1}`, status: 'open', quote: '', messages: [] };
+          cLines.forEach(cl => {
+            if (cl.startsWith('id:')) thread.id = cl.slice(3).trim();
+            else if (cl.startsWith('status:')) thread.status = cl.slice(7).trim();
+            else if (cl.startsWith('quote:')) thread.quote = cl.slice(6).trim();
+            else if (cl.startsWith('- ')) {
+              const entry = cl.slice(2);
+              const pipeParts = entry.split('|');
+              if (pipeParts.length >= 2) {
+                const at = pipeParts[0].trim();
+                const rest = pipeParts.slice(1).join('|').trim();
+                const colonIdx = rest.indexOf(':');
+                const author = colonIdx > -1 ? rest.slice(0, colonIdx).trim() : 'Reviewer';
+                const msgText = colonIdx > -1 ? rest.slice(colonIdx + 1).trim() : rest;
+                thread.messages.push({ at, author, text: msgText });
+              } else {
+                thread.messages.push({ at: '', author: 'Reviewer', text: entry });
+              }
+            }
+          });
+          comments.push(thread);
+        });
+      }
+
+      // Validate [[@cN]] anchors
+      const anchorMatches = [...bodyRaw.matchAll(/\[\[@([a-zA-Z0-9_-]+)\]\]/g)].map(m => m[1]);
+      anchorMatches.forEach(anchorId => {
+        if (!comments.some(c => c.id === anchorId)) {
+          diagnostics.push({ level: 'warning', line: sections.body.startLine, message: `Orphaned comment anchor '[[@${anchorId}]]' has no thread in ---comments.` });
+        }
+      });
+
+      // Extract template variables {{var}}
+      const templateVars = [...new Set([...bodyRaw.matchAll(/\{\{([a-zA-Z0-9_.-]+)\}\}/g)].map(m => m[1]))];
+
+      // Extract footnotes [^n]: ...
+      const footnotes = {};
+      bodyRaw.split('\n').forEach(line => {
+        const fnMatch = line.match(/^\[\^([a-zA-Z0-9_-]+)\]:\s*(.+)$/);
+        if (fnMatch) {
+          footnotes[fnMatch[1]] = fnMatch[2].trim();
+        }
+      });
+
+      // Parse ---log
+      const logs = [];
+      if (sections.log.found && sections.log.raw.trim()) {
+        const logBlocks = sections.log.raw.trim().split(/\n\s*\n/);
+        logBlocks.forEach(blk => {
+          const entry = {};
+          blk.split('\n').forEach(line => {
+            const t = line.trim();
+            if (!t) return;
+            const cIdx = t.indexOf(':');
+            if (cIdx > -1) entry[t.slice(0, cIdx).trim()] = t.slice(cIdx + 1).trim();
+          });
+          if (Object.keys(entry).length > 0) logs.push(entry);
+        });
+      }
+
+      return {
+        meta,
+        body: bodyRaw,
+        assets,
+        lockedBlocks: lockInfo.blocks,
+        tamperedLockIds,
+        comments,
+        templateVars,
+        footnotes,
+        logs,
+        diagnostics
+      };
+    }
+
+    // =========================================================================
+    // 5. SERIALIZER
+    // =========================================================================
+    function serializeDocHop(parsedObj) {
+      const metaLines = Object.entries(parsedObj.meta).map(([k, v]) => `${k}: ${v}`);
+      const assetLines = Object.entries(parsedObj.assets || {}).map(([k, v]) => `${k}: ${v}`);
+
+      const commentBlocks = (parsedObj.comments || []).map(c => {
+        const lines = [`id: ${c.id}`, `status: ${c.status}`];
+        if (c.quote) lines.push(`quote: ${c.quote}`);
+        c.messages.forEach(m => lines.push(`- ${m.at} | ${m.author}: ${m.text}`));
+        return lines.join('\n');
+      });
+
+      const logBlocks = (parsedObj.logs || []).map(l => {
+        const keys = ['rev', 'at', 'by', 'action', 'note', 'sha256'];
+        const lines = [];
+        keys.forEach(k => { if (l[k] !== undefined) lines.push(`${k}: ${l[k]}`); });
+        Object.keys(l).forEach(k => { if (!keys.includes(k)) lines.push(`${k}: ${l[k]}`); });
+        return lines.join('\n');
+      });
+
+      const parts = [
+        '---dhop',
+        metaLines.join('\n'),
+        '---',
+        '',
+        '---body',
+        parsedObj.body.replace(/^\n+|\n+$/g, ''),
+        '---'
+      ];
+
+      if (assetLines.length > 0 || parsedObj.assets) {
+        parts.push('', '---assets', assetLines.join('\n'), '---');
+      }
+
+      parts.push(
+        '',
+        '---comments',
+        commentBlocks.join('\n\n'),
+        '---',
+        '',
+        '---log',
+        logBlocks.join('\n\n'),
+        '---'
+      );
+
+      return parts.join('\n');
+    }
+
+    // =========================================================================
+    // 6. RICH MARKDOWN + CRITICMARKUP + TOC + FOOTNOTES + ASSETS RENDERER
+    // =========================================================================
+    function escapeHtml(str) {
+      return (str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function slugifyHeading(text) {
+      return (text || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'sec';
+    }
+
+    function renderInlineFormatting(text, parsed, criticCounterRef) {
+      let out = escapeHtml(text);
+
+      // CriticMarkup Substitutions {~~old~>new~~}
+      out = out.replace(/\{~~([\s\S]*?)~&gt;([\s\S]*?)~~\}/g, (_, oldTxt, newTxt) => {
+        const idx = criticCounterRef.count++;
+        return `<span class="critic-group" data-critic-idx="${idx}"><span class="critic-del">${oldTxt}</span><span class="critic-ins">${newTxt}</span><span class="critic-actions"><button type="button" data-critic-act="accept" data-critic-idx="${idx}" class="critic-btn critic-btn-accept" title="Accept replacement">✓</button><button type="button" data-critic-act="reject" data-critic-idx="${idx}" class="critic-btn critic-btn-reject" title="Reject replacement">✕</button></span></span>`;
+      });
+
+      // CriticMarkup Insertions {++text++}
+      out = out.replace(/\{\+\+([\s\S]*?)\+\+\}/g, (_, insTxt) => {
+        const idx = criticCounterRef.count++;
+        return `<span class="critic-group" data-critic-idx="${idx}"><span class="critic-ins">${insTxt}</span><span class="critic-actions"><button type="button" data-critic-act="accept" data-critic-idx="${idx}" class="critic-btn critic-btn-accept" title="Accept insertion">✓</button><button type="button" data-critic-act="reject" data-critic-idx="${idx}" class="critic-btn critic-btn-reject" title="Reject insertion">✕</button></span></span>`;
+      });
+
+      // CriticMarkup Deletions {--text--}
+      out = out.replace(/\{--([\s\S]*?)--\}/g, (_, delTxt) => {
+        const idx = criticCounterRef.count++;
+        return `<span class="critic-group" data-critic-idx="${idx}"><span class="critic-del">${delTxt}</span><span class="critic-actions"><button type="button" data-critic-act="accept" data-critic-idx="${idx}" class="critic-btn critic-btn-accept" title="Accept deletion">✓</button><button type="button" data-critic-act="reject" data-critic-idx="${idx}" class="critic-btn critic-btn-reject" title="Reject deletion">✕</button></span></span>`;
+      });
+
+      // Images ![alt](asset:id) or ![alt](https://...)
+      out = out.replace(/!\[([^\]]*)\]\(([^)]+)\)/g, (_, alt, src) => {
+        let resolvedSrc = src;
+        if (src.startsWith('asset:')) {
+          const aid = src.slice(6).trim();
+          resolvedSrc = (parsed.assets && parsed.assets[aid]) ? parsed.assets[aid] : `https://placehold.co/600x160/f1f5f9/475569?text=Missing+Asset:+${encodeURIComponent(aid)}`;
+        }
+        return `<figure class="my-4"><img src="${resolvedSrc}" alt="${alt}" />${alt ? `<figcaption class="text-xs text-slate-500 text-center mt-1">${alt}</figcaption>` : ''}</figure>`;
+      });
+
+      // Underline <u>...</u>
+      out = out.replace(/&lt;u&gt;([\s\S]*?)&lt;\/u&gt;/g, '<u>$1</u>');
+
+      // Highlight ==text==
+      out = out.replace(/==([^=]+)==/g, '<mark>$1</mark>');
+
+      // Strikethrough ~~text~~
+      out = out.replace(/~~([^~]+)~~/g, '<del>$1</del>');
+
+      // Inline code
+      out = out.replace(/`([^`]+)`/g, '<code>$1</code>');
+
+      // Bold & Italic
+      out = out.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+      out = out.replace(/\*([^*]+)\*/g, '<em>$1</em>');
+
+      // Standard Links
+      out = out.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+
+      // Template Variables {{var_name}}
+      out = out.replace(/\{\{([a-zA-Z0-9_.-]+)\}\}/g, (_, varName) => {
+        return `<span class="dhop-var-pill" data-open-vars="true" title="Click to fill field {{${varName}}}">{{${varName}}}</span>`;
+      });
+
+      // Footnote inline references [^1]
+      out = out.replace(/\[\^([a-zA-Z0-9_-]+)\]/g, (_, fnId) => {
+        const noteText = (parsed.footnotes && parsed.footnotes[fnId]) || 'Footnote definition missing';
+        return `<sup class="text-brand-600 font-bold cursor-help ml-0.5" title="${escapeHtml(noteText)}">[${fnId}]</sup>`;
+      });
+
+      // Inline Comment Anchors [[@c1]]
+      out = out.replace(/\[\[@([a-zA-Z0-9_-]+)\]\]/g, (_, cid) => {
+        const thread = (parsed.comments || []).find(c => c.id === cid);
+        const isResolved = thread && thread.status === 'resolved';
+        const isActive = state.selectedCommentId === cid;
+        const count = thread ? thread.messages.length : 0;
+        return `<button type="button" data-comment-anchor="${cid}" class="dhop-comment-anchor ${isResolved ? 'resolved' : ''} ${isActive ? 'active' : ''}" title="Inspect comment thread @${cid}">
+          <span>💬 @${cid}</span>
+          ${count > 0 ? `<span class="opacity-75">(${count})</span>` : ''}
+        </button>`;
+      });
+
+      return out;
+    }
+
+    function buildAutoTocHtml(bodyText) {
+      const headings = [];
+      bodyText.split('\n').forEach(line => {
+        const m = line.trim().match(/^(#{2,3})\s+(.+)$/);
+        if (m) {
+          const cleanTitle = m[2].replace(/\[\[@[^\]]+\]\]/g, '').trim();
+          headings.push({ level: m[1].length, text: cleanTitle, slug: slugifyHeading(cleanTitle) });
+        }
+      });
+      if (headings.length === 0) return '';
+      const items = headings.map(h =>
+        `<li class="${h.level === 3 ? 'ml-4 text-slate-600' : 'font-medium text-slate-800'}"><a href="#${h.slug}" class="no-underline hover:underline text-brand-700">${escapeHtml(h.text)}</a></li>`
+      ).join('');
+      return `<div class="my-4 p-3.5 rounded-xl bg-slate-50 border border-slate-200/90 text-xs">
+        <div class="font-bold uppercase tracking-wider text-slate-400 text-[10px] mb-1.5">Table of Contents</div>
+        <ul class="space-y-1 mb-0 pl-4">${items}</ul>
+      </div>`;
+    }
+
+    function renderMarkdownSegment(mdText, parsed, stateRefs) {
+      const lines = mdText.split('\n');
+      let html = '';
+      let inCode = false;
+      let codeLang = '';
+      let codeLines = [];
+      let inList = false;
+      let listType = 'ul';
+      let inTable = false;
+      let tableRows = [];
+
+      const flushList = () => {
+        if (inList) { html += `</${listType}>`; inList = false; }
+      };
+
+      const flushTable = () => {
+        if (inTable && tableRows.length > 0) {
+          let alignments = [];
+          if (tableRows.length > 1 && tableRows[1].every(c => /^:?-{2,}:?$/.test(c.trim()))) {
+            alignments = tableRows[1].map(c => {
+              const t = c.trim();
+              if (t.startsWith(':') && t.endsWith(':')) return 'center';
+              if (t.endsWith(':')) return 'right';
+              return 'left';
+            });
+          }
+
+          html += '<table><thead><tr>';
+          tableRows[0].forEach((h, idx) => {
+            const align = alignments[idx] || 'left';
+            html += `<th style="text-align:${align}">${renderInlineFormatting(h, parsed, stateRefs.critic)}</th>`;
+          });
+          html += '</tr></thead><tbody>';
+          for (let r = 1; r < tableRows.length; r++) {
+            if (tableRows[r].every(cell => /^:?-{2,}:?$/.test(cell.trim()))) continue;
+            html += '<tr>';
+            tableRows[r].forEach((c, idx) => {
+              const align = alignments[idx] || 'left';
+              html += `<td style="text-align:${align}">${renderInlineFormatting(c, parsed, stateRefs.critic)}</td>`;
+            });
+            html += '</tr>';
+          }
+          html += '</tbody></table>';
+          inTable = false;
+          tableRows = [];
+        }
+      };
+
+      for (let i = 0; i < lines.length; i++) {
+        const line = lines[i];
+        const trimmed = line.trim();
+
+        // Skip footnote definition lines in main flow (rendered cleanly at bottom)
+        if (/^\[\^([a-zA-Z0-9_-]+)\]:\s*(.+)$/.test(trimmed)) {
+          flushList();
+          flushTable();
+          continue;
+        }
+
+        // Auto TOC placeholder
+        if (trimmed === '[[toc]]') {
+          flushList();
+          flushTable();
+          html += buildAutoTocHtml(parsed.body);
+          continue;
+        }
+
+        // Fenced code blocks
+        if (trimmed.startsWith('```')) {
+          flushList();
+          flushTable();
+          if (!inCode) {
+            inCode = true;
+            codeLang = trimmed.slice(3).trim();
+            codeLines = [];
+          } else {
+            html += `<pre><code class="language-${escapeHtml(codeLang)}">${escapeHtml(codeLines.join('\n'))}</code></pre>`;
+            inCode = false;
+          }
+          continue;
+        }
+        if (inCode) { codeLines.push(line); continue; }
+
+        if (!trimmed) { flushList(); flushTable(); continue; }
+
+        // Tables
+        if (trimmed.startsWith('|') && trimmed.endsWith('|')) {
+          flushList();
+          inTable = true;
+          tableRows.push(trimmed.slice(1, -1).split('|').map(c => c.trim()));
+          continue;
+        } else {
+          flushTable();
+        }
+
+        // Headings
+        const hMatch = trimmed.match(/^(#{1,3})\s+(.+)$/);
+        if (hMatch) {
+          flushList();
+          const lvl = hMatch[1].length;
+          const slug = slugifyHeading(hMatch[2].replace(/\[\[@[^\]]+\]\]/g, ''));
+          html += `<h${lvl} id="${slug}">${renderInlineFormatting(hMatch[2], parsed, stateRefs.critic)}</h${lvl}>`;
+          continue;
+        }
+
+        // Blockquote
+        if (trimmed.startsWith('> ')) {
+          flushList();
+          html += `<blockquote>${renderInlineFormatting(trimmed.slice(2), parsed, stateRefs.critic)}</blockquote>`;
+          continue;
+        }
+
+        // Task item
+        const taskMatch = trimmed.match(/^-\s+\[([ xX])\]\s+(.*)$/);
+        if (taskMatch) {
+          if (!inList || listType !== 'ul') { flushList(); inList = true; listType = 'ul'; html += '<ul>'; }
+          const checked = taskMatch[1].toLowerCase() === 'x';
+          const cbIdx = stateRefs.checkbox++;
+          html += `<li class="task-item">
+            <input type="checkbox" data-checkbox-idx="${cbIdx}" ${checked ? 'checked' : ''} class="mt-1.5 h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500 cursor-pointer shrink-0" />
+            <span class="${checked ? 'line-through text-slate-400' : ''}">${renderInlineFormatting(taskMatch[2], parsed, stateRefs.critic)}</span>
+          </li>`;
+          continue;
+        }
+
+        // Bullet list
+        if (trimmed.startsWith('- ') || trimmed.startsWith('* ')) {
+          if (!inList || listType !== 'ul') { flushList(); inList = true; listType = 'ul'; html += '<ul>'; }
+          html += `<li>${renderInlineFormatting(trimmed.slice(2), parsed, stateRefs.critic)}</li>`;
+          continue;
+        }
+
+        // Numbered list
+        const olMatch = trimmed.match(/^(\d+)\.\s+(.*)$/);
+        if (olMatch) {
+          if (!inList || listType !== 'ol') { flushList(); inList = true; listType = 'ol'; html += '<ol>'; }
+          html += `<li>${renderInlineFormatting(olMatch[2], parsed, stateRefs.critic)}</li>`;
+          continue;
+        }
+
+        // Paragraph
+        flushList();
+        html += `<p>${renderInlineFormatting(trimmed, parsed, stateRefs.critic)}</p>`;
+      }
+
+      flushList();
+      flushTable();
+      return html;
+    }
+
+    function renderFullBody(parsed) {
+      const body = parsed.body || '';
+      const lines = body.split('\n');
+      const segments = [];
+      let currentMd = [];
+      let inLock = false;
+      let lockMeta = null;
+      let lockLines = [];
+
+      lines.forEach(line => {
+        const openMatch = line.match(/^:::lock(?:\s+(.*))?$/);
+        if (!inLock && openMatch) {
+          if (currentMd.length > 0) {
+            segments.push({ type: 'md', text: currentMd.join('\n') });
+            currentMd = [];
+          }
+          inLock = true;
+          const attrStr = openMatch[1] || '';
+          lockMeta = {
+            id: (attrStr.match(/id="([^"]+)"/) || [])[1] || 'locked-section',
+            by: (attrStr.match(/by="([^"]+)"/) || [])[1] || 'Author',
+            reason: (attrStr.match(/reason="([^"]+)"/) || [])[1] || 'Protected Read-Only Clause'
+          };
+          lockLines = [];
+        } else if (inLock && line.trim() === ':::') {
+          segments.push({ type: 'lock', meta: lockMeta, text: lockLines.join('\n') });
+          inLock = false;
+          lockMeta = null;
+          lockLines = [];
+        } else if (inLock) {
+          lockLines.push(line);
+        } else {
+          currentMd.push(line);
+        }
+      });
+
+      if (currentMd.length > 0) segments.push({ type: 'md', text: currentMd.join('\n') });
+      if (inLock && lockLines.length > 0) segments.push({ type: 'lock', meta: lockMeta, text: lockLines.join('\n') });
+
+      const stateRefs = { checkbox: 0, critic: { count: 0 } };
+      let finalHtml = '';
+
+      segments.forEach(seg => {
+        if (seg.type === 'md') {
+          finalHtml += renderMarkdownSegment(seg.text, parsed, stateRefs);
+        } else if (seg.type === 'lock') {
+          const isTampered = parsed.tamperedLockIds.has(seg.meta.id);
+          const innerHtml = renderMarkdownSegment(seg.text, parsed, stateRefs);
+          finalHtml += `
+            <div class="dhop-lock-block ${isTampered ? 'tampered' : ''}">
+              <div class="flex flex-wrap items-center justify-between gap-2 pb-1.5 mb-2 border-b ${isTampered ? 'border-red-200' : 'border-slate-200'}">
+                <div class="flex items-center gap-1.5 text-[10.5px] font-bold uppercase tracking-wider ${isTampered ? 'text-red-700' : 'text-slate-700'}">
+                  <span>🔒 ${isTampered ? 'TAMPER ALERT — LOCKED SECTION MODIFIED' : 'READ-ONLY LOCKED SECTION'}</span>
+                </div>
+                <span class="text-[10.5px] font-mono ${isTampered ? 'text-red-600' : 'text-slate-500'}">id="${escapeHtml(seg.meta.id)}" &bull; ${escapeHtml(seg.meta.by)}</span>
+              </div>
+              <div class="select-none">${innerHtml}</div>
+              <div class="mt-1.5 text-[10.5px] ${isTampered ? 'text-red-700 font-semibold' : 'text-slate-500'}">
+                ${isTampered ? 'Warning: Content differs from committed baseline hash.' : escapeHtml(seg.meta.reason)}
+              </div>
+            </div>
+          `;
+        }
+      });
+
+      // Render collected Footnotes section at bottom if present
+      const fnKeys = Object.keys(parsed.footnotes || {});
+      if (fnKeys.length > 0) {
+        finalHtml += `
+          <div class="mt-8 pt-4 border-t border-slate-200 text-xs text-slate-600 space-y-1">
+            <div class="font-bold uppercase tracking-wider text-[10px] text-slate-400 mb-1">Footnotes</div>
+            ${fnKeys.map(k => `<div><span class="font-mono font-bold text-brand-700">[${escapeHtml(k)}]</span> ${escapeHtml(parsed.footnotes[k])}</div>`).join('')}
+          </div>
+        `;
+      }
+
+      return { html: finalHtml, totalCriticCount: stateRefs.critic.count };
+    }
+
+    // =========================================================================
+    // 7. CRITICMARKUP ACCEPT / REJECT ENGINE
+    // =========================================================================
+    const CRITIC_REGEX = /\{~~([\s\S]*?)~>([\s\S]*?)~~\}|\{\+\+([\s\S]*?)\+\+\}|\{--([\s\S]*?)--\}/g;
+
+    function resolveCriticChange(bodyText, targetIdx, mode) {
+      let currentIdx = 0;
+      return bodyText.replace(CRITIC_REGEX, (fullMatch, subOld, subNew, insText, delText) => {
+        const idx = currentIdx++;
+        if (targetIdx !== 'all' && idx !== targetIdx) return fullMatch;
+
+        if (subOld !== undefined) {
+          return mode === 'accept' ? subNew : subOld;
+        }
+        if (insText !== undefined) {
+          return mode === 'accept' ? insText : '';
+        }
+        if (delText !== undefined) {
+          return mode === 'accept' ? '' : delText;
+        }
+        return fullMatch;
+      });
+    }
+
+    // =========================================================================
+    // 8. IMAGE COMPRESSION & ASSET EMBEDDING
+    // =========================================================================
+    function compressImageToDataUrl(file) {
+      return new Promise((resolve, reject) => {
+        if (file.type === 'image/svg+xml') {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result);
+          reader.onerror = reject;
+          reader.readAsDataURL(file);
+          return;
+        }
+
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          const img = new Image();
+          img.onload = () => {
+            const maxDim = 960;
+            let w = img.width;
+            let h = img.height;
+            if (w > maxDim || h > maxDim) {
+              if (w > h) { h = Math.round((h * maxDim) / w); w = maxDim; }
+              else { w = Math.round((w * maxDim) / h); h = maxDim; }
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, w, h);
+            const dataUrl = canvas.toDataURL('image/webp', 0.8);
+            resolve(dataUrl);
+          };
+          img.onerror = reject;
+          img.src = e.target.result;
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function embedImageAsset(file) {
+      try {
+        const dataUrl = await compressImageToDataUrl(file);
+        const cleanName = (file.name || 'image')
+          .replace(/\.[^.]+$/, '')
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/^-+|-+$/g, '') || 'figure';
+        const assetId = `${cleanName}-${Math.random().toString(16).slice(2, 5)}`;
+
+        state.parsed.assets = state.parsed.assets || {};
+        state.parsed.assets[assetId] = dataUrl;
+        state.parsed.body = `${state.parsed.body.trim()}\n\n![${file.name}](asset:${assetId})`;
+
+        document.getElementById('raw-editor').value = serializeDocHop(state.parsed);
+        await refreshWorkspace(false);
+        showToast('Image Embedded', `Compressed & stored as asset:${assetId} inside ---assets.`, 'success');
+      } catch (err) {
+        showToast('Image Error', 'Could not process the selected image file.', 'error');
+      }
+    }
+
+    // =========================================================================
+    // 9. WORD PROCESSOR TOOLBAR FORMATTING HELPERS
+    // =========================================================================
+    function applyRawBodyTransform(transformFn) {
+      const editor = document.getElementById('raw-editor');
+      const fullText = editor.value;
+      const bodyStartMarker = '---body\n';
+      const bodyStartIdx = fullText.indexOf(bodyStartMarker);
+
+      if (bodyStartIdx === -1) {
+        showToast('Missing ---body', 'Cannot apply formatting without a ---body section.', 'warning');
+        return;
+      }
+
+      const contentStart = bodyStartIdx + bodyStartMarker.length;
+      const bodyEndIdx = fullText.indexOf('\n---', contentStart);
+      if (bodyEndIdx === -1) return;
+
+      const selStart = editor.selectionStart;
+      const selEnd = editor.selectionEnd;
+
+      // If selection is inside ---body, transform exact selection; otherwise append at end of ---body
+      if (selStart >= contentStart && selEnd <= bodyEndIdx) {
+        const before = fullText.slice(0, selStart);
+        const selected = fullText.slice(selStart, selEnd);
+        const after = fullText.slice(selEnd);
+        const replacement = transformFn(selected);
+        editor.value = before + replacement + after;
+        editor.focus();
+        editor.setSelectionRange(selStart, selStart + replacement.length);
+      } else {
+        const bodySlice = fullText.slice(contentStart, bodyEndIdx);
+        const addition = transformFn('');
+        const updatedBody = `${bodySlice.replace(/\n+$/, '')}\n${addition}`;
+        editor.value = fullText.slice(0, contentStart) + updatedBody + fullText.slice(bodyEndIdx);
+      }
+
+      refreshWorkspace(false);
+    }
+
+    function handleFormatAction(fmt) {
+      const sug = state.suggestingMode;
+      const wrapIns = (txt) => (sug ? `{++${txt}++}` : txt);
+
+      switch (fmt) {
+        case 'bold':
+          applyRawBodyTransform(sel => wrapIns(`**${sel || 'bold text'}**`));
+          break;
+        case 'italic':
+          applyRawBodyTransform(sel => wrapIns(`*${sel || 'italic text'}*`));
+          break;
+        case 'underline':
+          applyRawBodyTransform(sel => wrapIns(`<u>${sel || 'underlined text'}</u>`));
+          break;
+        case 'strike':
+          applyRawBodyTransform(sel => (sug ? `{--${sel || 'removed text'}--}` : `~~${sel || 'strikethrough'}~~`));
+          break;
+        case 'highlight':
+          applyRawBodyTransform(sel => wrapIns(`==${sel || 'highlighted text'}==`));
+          break;
+        case 'code':
+          applyRawBodyTransform(sel => wrapIns(`\`${sel || 'code'}\``));
+          break;
+        case 'ul':
+          applyRawBodyTransform(sel => {
+            const lines = (sel || 'First bullet item\nSecond bullet item').split('\n');
+            return lines.map(l => `- ${l.replace(/^[-*]\s+/, '')}`).join('\n');
+          });
+          break;
+        case 'ol':
+          applyRawBodyTransform(sel => {
+            const lines = (sel || 'First numbered step\nSecond numbered step').split('\n');
+            return lines.map((l, i) => `${i + 1}. ${l.replace(/^\d+\.\s+/, '')}`).join('\n');
+          });
+          break;
+        case 'task':
+          applyRawBodyTransform(sel => {
+            const lines = (sel || 'Action item to complete').split('\n');
+            return lines.map(l => `- [ ] ${l.replace(/^-\s+\[[ xX]\]\s+/, '')}`).join('\n');
+          });
+          break;
+      }
+    }
+
+    // =========================================================================
+    // 10. POLYGLOT .DHOP.HTML BUNDLE GENERATOR
+    // =========================================================================
+    function buildPolyglotHtmlBundle(dhopText, title) {
+      const safeTitle = escapeHtml(title || 'docHop Portable Document');
+      const escapedPayload = dhopText.replace(/<\/script>/gi, '<\\/script>');
+      const docClone = document.documentElement.cloneNode(true);
+
+      const titleEl = docClone.querySelector('title');
+      if (titleEl) titleEl.textContent = `${safeTitle} — docHop Portable Bundle`;
+
+      ['raw-editor', 'preview-body', 'comments-list', 'changelog-timeline', 'assets-list', 'toast-container'].forEach(id => {
+        const el = docClone.querySelector(`#${id}`);
+        if (el) el.innerHTML = '';
+      });
+
+      ['table-modal', 'vars-modal', 'pagesetup-modal', 'commit-modal'].forEach(id => {
+        const m = docClone.querySelector(`#${id}`);
+        if (m) { m.classList.add('hidden'); m.classList.remove('flex'); }
+      });
+
+      const payloadScript = docClone.querySelector('#dochop-embedded-payload');
+      if (payloadScript) payloadScript.textContent = `\n${escapedPayload}\n`;
+
+      return `<!DOCTYPE html>\n${docClone.outerHTML}`;
+    }
+
+    // =========================================================================
+    // 11. UI WORKSPACE SYNC & RENDERING
+    // =========================================================================
+    function showToast(title, message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const colors = {
+        success: 'bg-emerald-900 text-white border-emerald-700',
+        error: 'bg-red-900 text-white border-red-700',
+        warning: 'bg-amber-900 text-white border-amber-700',
+        info: 'bg-slate-900 text-white border-slate-700'
+      };
+      const toast = document.createElement('div');
+      toast.className = `pointer-events-auto rounded-xl border px-4 py-3 shadow-xl transition-all duration-200 ${colors[type] || colors.info}`;
+      toast.innerHTML = `<div class="text-xs font-bold">${escapeHtml(title)}</div><div class="text-[11px] opacity-90 mt-0.5">${escapeHtml(message)}</div>`;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(6px)';
+        setTimeout(() => toast.remove(), 220);
+      }, 3400);
+    }
+
+    async function hydrateInitialHashes(dhopText) {
+      const parsed = parseDocHop(dhopText);
+      const digestInput = buildCanonicalDigestInput(parsed.body, parsed.assets);
+      const digest = await sha256Hex(digestInput);
+      return dhopText.includes('sha256: pending')
+        ? dhopText.replace(/sha256: pending/g, `sha256: ${digest}`)
+        : dhopText;
+    }
+
+    async function loadDocument(rawContent, setAsBaseline = true) {
+      state.rawText = rawContent;
+      document.getElementById('raw-editor').value = rawContent;
+      await refreshWorkspace(setAsBaseline);
+    }
+
+    async function refreshWorkspace(updateBaseline = false) {
+      const raw = document.getElementById('raw-editor').value;
+      state.rawText = raw;
+
+      const parsed = parseDocHop(raw);
+      state.parsed = parsed;
+      const digestInput = buildCanonicalDigestInput(parsed.body, parsed.assets);
+      state.liveHash = await sha256Hex(digestInput);
+
+      if (updateBaseline) {
+        state.baselineDigestInput = digestInput;
+        state.baselineBody = parsed.body;
+        state.baselineLockedBlocks = parsed.lockedBlocks.map(b => ({ ...b }));
+      }
+
+      updateHeaderAndRibbon(parsed);
+      renderDocumentCanvas(parsed);
+      renderInspectorSidebar(parsed);
+
+      document.getElementById('raw-line-count').textContent = `${raw.split('\n').length} lines`;
+    }
+
+    function updateHeaderAndRibbon(parsed) {
+      const titleInput = document.getElementById('header-title-input');
+      if (document.activeElement !== titleInput) {
+        titleInput.value = parsed.meta.title || 'Untitled Document';
+      }
+      document.getElementById('header-doc-id').textContent = parsed.meta.id || 'doc-draft';
+
+      const latestLog = parsed.logs[parsed.logs.length - 1];
+      const latestRev = latestLog ? latestLog.rev : '0';
+      const latestSha = latestLog ? latestLog.sha256 : '';
+      document.getElementById('header-rev-badge').textContent = `Rev ${latestRev}`;
+      document.getElementById('header-status-pill').textContent = parsed.meta.status || 'draft';
+
+      // Word count
+      const plainWords = parsed.body.replace(/[#*`>|[\]{}()_-]/g, ' ').trim().split(/\s+/).filter(Boolean).length;
+      document.getElementById('word-count-badge').textContent = `${plainWords} words`;
+
+      // Template variables count
+      document.getElementById('vars-count-badge').textContent = parsed.templateVars.length;
+
+      // Integrity Ribbon
+      const ribbon = document.getElementById('integrity-ribbon');
+      const dot = document.getElementById('integrity-dot');
+      const msg = document.getElementById('integrity-message');
+      document.getElementById('ribbon-hash').textContent = `sha256: ${state.liveHash.slice(0, 16)}…`;
+
+      const hasErrors = parsed.diagnostics.some(d => d.level === 'error');
+      const hasTamper = parsed.tamperedLockIds.size > 0;
+      const hashMatches = latestSha && latestSha === state.liveHash;
+
+      if (hasTamper) {
+        ribbon.className = 'no-print bg-red-50 border-b border-red-200 px-4 sm:px-6 py-1.5 text-xs flex flex-wrap items-center justify-between gap-2 text-red-900';
+        dot.className = 'w-2 h-2 rounded-full bg-red-600 shrink-0 animate-pulse';
+        msg.textContent = 'Tamper Alert — A read-only locked section was altered in raw source!';
+      } else if (hasErrors) {
+        ribbon.className = 'no-print bg-red-50 border-b border-red-200 px-4 sm:px-6 py-1.5 text-xs flex flex-wrap items-center justify-between gap-2 text-red-900';
+        dot.className = 'w-2 h-2 rounded-full bg-red-600 shrink-0';
+        msg.textContent = `Syntax Issue — ${parsed.diagnostics.filter(d => d.level === 'error').length} error(s) flagged in Audit tab.`;
+      } else if (hashMatches) {
+        ribbon.className = 'no-print bg-emerald-50 border-b border-emerald-200 px-4 sm:px-6 py-1.5 text-xs flex flex-wrap items-center justify-between gap-2 text-emerald-900';
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-500 shrink-0';
+        msg.textContent = `SHA-256 Verified — Document & assets match Revision ${latestRev}. ${parsed.lockedBlocks.length} locked section(s) intact.`;
+      } else {
+        ribbon.className = 'no-print bg-amber-50 border-b border-amber-200 px-4 sm:px-6 py-1.5 text-xs flex flex-wrap items-center justify-between gap-2 text-amber-900';
+        dot.className = 'w-2 h-2 rounded-full bg-amber-500 shrink-0';
+        msg.textContent = `Uncommitted Edits — Working draft differs from Revision ${latestRev}. Click "Commit & Forward" to sign.`;
+      }
+    }
+
+    function renderDocumentCanvas(parsed) {
+      const sheet = document.getElementById('paper-sheet-container');
+      const scrollArea = document.getElementById('preview-scroll-area');
+      const pageSize = (parsed.meta.page_size || 'A4').toLowerCase() === 'letter' ? 'Letter' : 'A4';
+
+      if (state.pageView) {
+        scrollArea.classList.add('paper-canvas-bg');
+        sheet.className = `paper-sheet size-${pageSize}`;
+        document.getElementById('sheet-running-header').classList.remove('hidden');
+        document.getElementById('sheet-running-footer').classList.remove('hidden');
+        document.getElementById('canvas-mode-label').textContent = `Paginated ${pageSize} Sheet`;
+      } else {
+        scrollArea.classList.remove('paper-canvas-bg');
+        sheet.className = 'bg-white p-6 sm:p-8 max-w-3xl mx-auto';
+        document.getElementById('sheet-running-header').classList.add('hidden');
+        document.getElementById('sheet-running-footer').classList.add('hidden');
+        document.getElementById('canvas-mode-label').textContent = 'Continuous Web View';
+      }
+
+      document.getElementById('sheet-header-left').textContent = parsed.meta.header || parsed.meta.title || 'docHop Document';
+      document.getElementById('sheet-header-right').textContent = parsed.meta.id || '';
+      const footerTemplate = parsed.meta.footer || 'Page {page} of {pages}';
+      document.getElementById('sheet-footer-left').textContent = footerTemplate.replace('{page}', '1').replace('{pages}', '1');
+      document.getElementById('sheet-footer-right').textContent = `Rev ${parsed.logs[parsed.logs.length - 1]?.rev || 1} • SHA-256`;
+
+      const previewBody = document.getElementById('preview-body');
+      previewBody.className = `prose-dhop ${state.serifFont ? 'font-serif-doc' : ''}`;
+
+      const rendered = renderFullBody(parsed);
+      previewBody.innerHTML = rendered.html;
+
+      // Show/hide bulk Accept All / Reject All buttons when CriticMarkup redlines exist
+      const acceptAllBtn = document.getElementById('btn-accept-all-changes');
+      const rejectAllBtn = document.getElementById('btn-reject-all-changes');
+      if (rendered.totalCriticCount > 0) {
+        acceptAllBtn.classList.remove('hidden');
+        rejectAllBtn.classList.remove('hidden');
+      } else {
+        acceptAllBtn.classList.add('hidden');
+        rejectAllBtn.classList.add('hidden');
+      }
+
+      // Interactive Task Checkboxes
+      previewBody.querySelectorAll('input[type="checkbox"][data-checkbox-idx]').forEach(cb => {
+        cb.addEventListener('change', async (e) => {
+          const targetIdx = Number(e.target.getAttribute('data-checkbox-idx'));
+          let seen = 0;
+          parsed.body = parsed.body.split('\n').map(line => {
+            const match = line.match(/^(\s*-\s+\[)([ xX])(\]\s+.*)$/);
+            if (match) {
+              if (seen === targetIdx) { seen++; return `${match[1]}${e.target.checked ? 'x' : ' '}${match[3]}`; }
+              seen++;
+            }
+            return line;
+          }).join('\n');
+          document.getElementById('raw-editor').value = serializeDocHop(parsed);
+          await refreshWorkspace(false);
+        });
+      });
+
+      // Individual CriticMarkup Accept/Reject buttons
+      previewBody.querySelectorAll('[data-critic-act]').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const act = btn.getAttribute('data-critic-act');
+          const idx = Number(btn.getAttribute('data-critic-idx'));
+          parsed.body = resolveCriticChange(parsed.body, idx, act);
+          document.getElementById('raw-editor').value = serializeDocHop(parsed);
+          await refreshWorkspace(false);
+          showToast(act === 'accept' ? 'Change Accepted' : 'Change Rejected', 'Document updated cleanly.', 'info');
+        });
+      });
+
+      // Inline Comment Anchor clicks
+      previewBody.querySelectorAll('[data-comment-anchor]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.selectedCommentId = btn.getAttribute('data-comment-anchor');
+          switchInspectorTab('comments');
+          renderDocumentCanvas(state.parsed);
+          renderInspectorSidebar(state.parsed);
+        });
+      });
+
+      // Template Variable Pill clicks
+      previewBody.querySelectorAll('[data-open-vars]').forEach(pill => {
+        pill.addEventListener('click', openVarsModal);
+      });
+    }
+
+    function renderInspectorSidebar(parsed) {
+      document.getElementById('badge-comments').textContent = `(${parsed.comments.length})`;
+      document.getElementById('badge-logs').textContent = `(${parsed.logs.length})`;
+      document.getElementById('badge-assets').textContent = `(${Object.keys(parsed.assets || {}).length})`;
+
+      const diagBadge = document.getElementById('badge-diag');
+      const errCount = parsed.diagnostics.filter(d => d.level === 'error').length;
+      if (errCount > 0) {
+        diagBadge.textContent = `${errCount} ERR`;
+        diagBadge.className = 'font-mono text-[10px] text-red-600 font-bold';
+      } else if (parsed.diagnostics.length > 0) {
+        diagBadge.textContent = `${parsed.diagnostics.length} W`;
+        diagBadge.className = 'font-mono text-[10px] text-amber-600 font-bold';
+      } else {
+        diagBadge.textContent = 'OK';
+        diagBadge.className = 'font-mono text-[10px] text-emerald-700 font-bold';
+      }
+
+      // 1. Comments List
+      const commentsList = document.getElementById('comments-list');
+      if (parsed.comments.length === 0) {
+        commentsList.innerHTML = `<div class="text-center py-6 text-xs text-slate-400">No review threads yet.</div>`;
+      } else {
+        commentsList.innerHTML = parsed.comments.map(thread => {
+          const isRes = thread.status === 'resolved';
+          const isSel = state.selectedCommentId === thread.id;
+          return `
+            <div class="rounded-xl border p-2.5 transition ${isSel ? 'border-amber-400 bg-amber-50/40 ring-2 ring-amber-200/50' : 'border-slate-200 bg-white'}">
+              <div class="flex items-center justify-between pb-1.5 border-b border-slate-100">
+                <div class="flex items-center gap-1.5">
+                  <span class="font-mono text-xs font-bold text-slate-800">@${escapeHtml(thread.id)}</span>
+                  <span class="px-1.5 py-0.2 rounded-full text-[10px] font-semibold ${isRes ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">${isRes ? 'Resolved' : 'Open'}</span>
+                </div>
+                <button type="button" data-toggle-resolve="${escapeHtml(thread.id)}" class="text-[11px] font-semibold ${isRes ? 'text-slate-500' : 'text-emerald-700'}">${isRes ? 'Reopen' : '✓ Resolve'}</button>
+              </div>
+              ${thread.quote ? `<div class="mt-1.5 text-[11px] italic text-slate-500 bg-slate-50 px-2 py-1 rounded border-l-2 border-slate-300">“${escapeHtml(thread.quote)}”</div>` : ''}
+              <div class="mt-2 space-y-1.5">
+                ${thread.messages.map(m => `
+                  <div class="text-xs">
+                    <div class="flex justify-between text-[11px]">
+                      <span class="font-semibold text-slate-800">${escapeHtml(m.author)}</span>
+                      <span class="font-mono text-[10px] text-slate-400">${escapeHtml(m.at ? m.at.slice(11, 16) + 'Z' : '')}</span>
+                    </div>
+                    <p class="text-slate-600 leading-snug mt-0.5">${escapeHtml(m.text)}</p>
+                  </div>
+                `).join('')}
+              </div>
+              <div class="mt-2 pt-1.5 border-t border-slate-100 flex gap-1">
+                <input type="text" data-reply-input="${escapeHtml(thread.id)}" placeholder="Reply..." class="flex-1 text-xs rounded-lg border border-slate-200 px-2 py-1" />
+                <button type="button" data-reply-btn="${escapeHtml(thread.id)}" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold">Send</button>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        commentsList.querySelectorAll('[data-toggle-resolve]').forEach(btn => {
+          btn.addEventListener('click', async () => {
+            const cid = btn.getAttribute('data-toggle-resolve');
+            const t = parsed.comments.find(c => c.id === cid);
+            if (t) {
+              t.status = t.status === 'resolved' ? 'open' : 'resolved';
+              document.getElementById('raw-editor').value = serializeDocHop(parsed);
+              await refreshWorkspace(false);
+            }
+          });
+        });
+
+        commentsList.querySelectorAll('[data-reply-btn]').forEach(btn => {
+          btn.addEventListener('click', async () => {
+            const cid = btn.getAttribute('data-reply-btn');
+            const inp = commentsList.querySelector(`[data-reply-input="${cid}"]`);
+            if (!inp || !inp.value.trim()) return;
+            const author = document.getElementById('new-comment-author').value.trim() || 'Reviewer';
+            const t = parsed.comments.find(c => c.id === cid);
+            if (t) {
+              t.messages.push({ at: new Date().toISOString().replace(/\.\d{3}Z$/, 'Z'), author, text: inp.value.trim() });
+              document.getElementById('raw-editor').value = serializeDocHop(parsed);
+              await refreshWorkspace(false);
+            }
+          });
+        });
+      }
+
+      // 2. Changelog Timeline
+      const timeline = document.getElementById('changelog-timeline');
+      timeline.innerHTML = [...parsed.logs].reverse().map((entry, idx) => {
+        const isLatest = idx === 0;
+        const verified = isLatest && entry.sha256 === state.liveHash;
+        return `
+          <div class="rounded-xl border p-3 text-xs space-y-1.5 ${isLatest ? 'bg-brand-50/40 border-brand-200' : 'bg-slate-50 border-slate-200'}">
+            <div class="flex items-center justify-between">
+              <span class="px-2 py-0.5 rounded font-mono text-[11px] font-bold bg-slate-900 text-white">rev ${escapeHtml(entry.rev || '?')}</span>
+              <span class="font-mono text-[10px] text-slate-500">${escapeHtml(entry.at || '')}</span>
+            </div>
+            <div class="font-semibold text-slate-800">${escapeHtml(entry.by || 'Unknown')} <span class="text-brand-700 font-normal">(${escapeHtml(entry.action || 'edited')})</span></div>
+            <p class="text-slate-600 leading-snug">${escapeHtml(entry.note || '')}</p>
+            <div class="pt-1 border-t border-slate-200/70 flex items-center justify-between font-mono text-[10px]">
+              <span class="text-slate-500 truncate max-w-[140px]">${escapeHtml((entry.sha256 || '').slice(0, 18))}…</span>
+              ${isLatest ? (verified ? '<span class="text-emerald-700 font-sans font-semibold">✓ Verified</span>' : '<span class="text-amber-700 font-sans font-semibold">● Draft</span>') : ''}
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      // 3. Embedded Assets List
+      const assetsList = document.getElementById('assets-list');
+      const assetEntries = Object.entries(parsed.assets || {});
+      if (assetEntries.length === 0) {
+        assetsList.innerHTML = `<div class="text-center py-6 text-xs text-slate-400">No embedded images or diagrams yet.</div>`;
+      } else {
+        assetsList.innerHTML = assetEntries.map(([aid, uri]) => `
+          <div class="rounded-xl border border-slate-200 p-2.5 bg-slate-50 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="font-mono text-xs font-semibold text-slate-800">asset:${escapeHtml(aid)}</span>
+              <button type="button" data-insert-asset="${escapeHtml(aid)}" class="text-[11px] font-semibold text-brand-600 hover:underline">+ Insert Ref</button>
+            </div>
+            <img src="${uri}" alt="${escapeHtml(aid)}" class="w-full h-24 object-contain bg-white rounded-lg border border-slate-200 p-1" />
+          </div>
+        `).join('');
+
+        assetsList.querySelectorAll('[data-insert-asset]').forEach(btn => {
+          btn.addEventListener('click', async () => {
+            const aid = btn.getAttribute('data-insert-asset');
+            parsed.body = `${parsed.body.trim()}\n\n![Figure](asset:${aid})`;
+            document.getElementById('raw-editor').value = serializeDocHop(parsed);
+            await refreshWorkspace(false);
+            showToast('Image Reference Inserted', `Added ![Figure](asset:${aid}) to body.`, 'info');
+          });
+        });
+      }
+
+      // 4. Validator Diagnostics
+      const diagEl = document.getElementById('validator-diagnostics');
+      if (parsed.diagnostics.length === 0) {
+        diagEl.innerHTML = `<div class="rounded-xl bg-emerald-50 border border-emerald-200 p-3 text-xs text-emerald-900 font-medium">✓ All docHop v1.2 sections, locks, assets, and anchors passed validation.</div>`;
+      } else {
+        diagEl.innerHTML = parsed.diagnostics.map(d => `
+          <div class="rounded-xl border p-2.5 text-xs ${d.level === 'error' ? 'bg-red-50 border-red-200 text-red-900' : 'bg-amber-50 border-amber-200 text-amber-900'}">
+            <span class="font-mono font-bold uppercase text-[10px]">[${d.level}]</span> ${escapeHtml(d.message)}
+          </div>
+        `).join('');
+      }
+
+      document.getElementById('ast-json-preview').textContent = JSON.stringify({
+        spec: 'docHop v1.2',
+        sha256: state.liveHash,
+        meta: parsed.meta,
+        locked_blocks: parsed.lockedBlocks.map(b => b.id),
+        template_vars: parsed.templateVars,
+        assets_count: assetEntries.length,
+        revisions: parsed.logs.length
+      }, null, 2);
+    }
+
+    // =========================================================================
+    // 12. LAYOUT, MODALS & WORKFLOW CONTROLLERS
+    // =========================================================================
+    function applyLayout() {
+      const paneRaw = document.getElementById('pane-raw');
+      const panePreview = document.getElementById('pane-preview');
+      const paneInspector = document.getElementById('pane-inspector');
+
+      paneRaw.classList.remove('hidden', 'lg:col-span-4', 'lg:col-span-9');
+      panePreview.classList.remove('hidden', 'lg:col-span-5', 'lg:col-span-9');
+      paneInspector.classList.add('lg:col-span-3');
+
+      if (state.layout === 'split') {
+        paneRaw.classList.add('lg:col-span-4');
+        panePreview.classList.add('lg:col-span-5');
+      } else if (state.layout === 'preview') {
+        paneRaw.classList.add('hidden');
+        panePreview.classList.add('lg:col-span-9');
+      } else if (state.layout === 'raw') {
+        panePreview.classList.add('hidden');
+        paneRaw.classList.add('lg:col-span-9');
+      }
+
+      document.querySelectorAll('.layout-btn').forEach(btn => {
+        const active = btn.getAttribute('data-layout') === state.layout;
+        btn.className = active
+          ? 'layout-btn active px-3 py-1 rounded-lg text-xs font-semibold bg-white text-slate-900 shadow-2xs transition'
+          : 'layout-btn px-3 py-1 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition';
+      });
+    }
+
+    function switchInspectorTab(tabName) {
+      state.activeInspectorTab = tabName;
+      ['comments', 'history', 'assets', 'validator'].forEach(t => {
+        const panel = document.getElementById(`insp-panel-${t}`);
+        if (t === tabName) panel.classList.remove('hidden');
+        else panel.classList.add('hidden');
+      });
+      document.querySelectorAll('.insp-tab').forEach(btn => {
+        const active = btn.getAttribute('data-insp-tab') === tabName;
+        btn.className = active
+          ? 'insp-tab active py-2.5 px-1 text-center border-b-2 border-brand-600 text-brand-700 bg-white'
+          : 'insp-tab py-2.5 px-1 text-center border-b-2 border-transparent text-slate-600 hover:text-slate-900';
+      });
+    }
+
+    function openVarsModal() {
+      const vars = state.parsed.templateVars || [];
+      const container = document.getElementById('vars-form-container');
+      if (vars.length === 0) {
+        container.innerHTML = `<div class="text-xs text-slate-500 py-4 text-center">No <code class="font-mono">{{variable}}</code> placeholders found in the current document. Use the <strong>{{Field}}</strong> button in the ribbon to insert one!</div>`;
+      } else {
+        container.innerHTML = vars.map(v => `
+          <div>
+            <label class="block text-xs font-mono font-semibold text-indigo-700 mb-1">{{${escapeHtml(v)}}}</label>
+            <input type="text" data-var-input="${escapeHtml(v)}" placeholder="Enter value for ${escapeHtml(v)}..." class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+          </div>
+        `).join('');
+      }
+      const modal = document.getElementById('vars-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function downloadBlob(filename, content, mimeType) {
+      const blob = new Blob([content], { type: mimeType });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    function slugify(str) {
+      return (str || 'dochop').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'document';
+    }
+
+    async function handleDroppedOrPickedFile(file) {
+      if (!file) return;
+      if (file.type && file.type.startsWith('image/')) {
+        await embedImageAsset(file);
+        return;
+      }
+
+      const text = await file.text();
+      let extracted = text;
+      if (file.name.endsWith('.html') || text.includes('type="text/dochop"') || text.includes('type="text/passdoc"')) {
+        const match = text.match(/<script[^>]*type=["']text\/(?:dochop|passdoc)["'][^>]*>([\s\S]*?)<\/script>/i);
+        if (match && match[1].trim()) {
+          extracted = match[1].trim();
+          showToast('Polyglot Bundle Opened', `Extracted embedded docHop document from ${file.name}.`, 'success');
+        } else {
+          showToast('Import Error', 'No embedded docHop payload found in HTML file.', 'error');
+          return;
+        }
+      } else {
+        showToast('Document Opened', `Loaded ${file.name}.`, 'success');
+      }
+      await loadDocument(extracted, true);
+    }
+
+    async function executeCommit(mode) {
+      const parsed = state.parsed;
+      const author = document.getElementById('commit-author').value.trim() || 'Document Contributor';
+      const action = document.getElementById('commit-action').value;
+      const status = document.getElementById('commit-status').value;
+      const note = document.getElementById('commit-note').value.trim() || `Updated document (${action}).`;
+
+      const maxRev = parsed.logs.reduce((acc, l) => Math.max(acc, parseInt(l.rev, 10) || 0), 0);
+      const nextRev = maxRev + 1;
+      const timestamp = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');
+      const digest = await sha256Hex(buildCanonicalDigestInput(parsed.body, parsed.assets));
+
+      parsed.meta.status = status;
+      parsed.logs.push({ rev: String(nextRev), at: timestamp, by: author, action, note, sha256: digest });
+
+      const updatedRaw = serializeDocHop(parsed);
+      document.getElementById('raw-editor').value = updatedRaw;
+      await refreshWorkspace(true);
+
+      document.getElementById('commit-modal').classList.add('hidden');
+      document.getElementById('commit-modal').classList.remove('flex');
+
+      const baseName = `${slugify(parsed.meta.title)}-rev${nextRev}`;
+      if (mode === 'dhop') {
+        downloadBlob(`${baseName}.dhop`, updatedRaw, 'text/plain;charset=utf-8');
+        showToast(`Revision ${nextRev} Exported`, `Downloaded ${baseName}.dhop ready to email.`, 'success');
+      } else if (mode === 'html') {
+        const bundle = buildPolyglotHtmlBundle(updatedRaw, parsed.meta.title);
+        downloadBlob(`${baseName}.dhop.html`, bundle, 'text/html;charset=utf-8');
+        showToast(`Revision ${nextRev} Bundled`, `Downloaded self-contained ${baseName}.dhop.html.`, 'success');
+      } else {
+        showToast(`Revision ${nextRev} Committed`, 'SHA-256 signature appended to changelog.', 'success');
+      }
+    }
+
+    // =========================================================================
+    // 13. INITIALIZATION & EVENT WIRING
+    // =========================================================================
+    window.addEventListener('DOMContentLoaded', async () => {
+      const embeddedEl = document.getElementById('dochop-embedded-payload');
+      const embeddedText = embeddedEl ? embeddedEl.textContent.trim() : '';
+      if (embeddedText) {
+        await loadDocument(embeddedText, true);
+      } else {
+        const hydrated = await hydrateInitialHashes(SAMPLE_CONTRACT_DHOP);
+        await loadDocument(hydrated, true);
+      }
+      applyLayout();
+
+      // Raw editor input + CriticMarkup Suggesting Mode interception
+      const rawEditor = document.getElementById('raw-editor');
+      rawEditor.addEventListener('input', () => refreshWorkspace(false));
+
+      rawEditor.addEventListener('keydown', (e) => {
+        if (!state.suggestingMode) return;
+        const start = rawEditor.selectionStart;
+        const end = rawEditor.selectionEnd;
+        const full = rawEditor.value;
+
+        // Intercept Backspace/Delete on selected text in Suggesting Mode to wrap as {--deleted--}
+        if ((e.key === 'Backspace' || e.key === 'Delete') && start !== end) {
+          e.preventDefault();
+          const selected = full.slice(start, end);
+          const wrapped = `{--${selected}--}`;
+          rawEditor.value = full.slice(0, start) + wrapped + full.slice(end);
+          rawEditor.setSelectionRange(start, start + wrapped.length);
+          refreshWorkspace(false);
+        }
+      });
+
+      // Editable Top Title sync
+      document.getElementById('header-title-input').addEventListener('input', async (e) => {
+        state.parsed.meta.title = e.target.value;
+        document.getElementById('raw-editor').value = serializeDocHop(state.parsed);
+        await refreshWorkspace(false);
+      });
+
+      // View layout buttons
+      document.querySelectorAll('.layout-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.layout = btn.getAttribute('data-layout');
+          applyLayout();
+        });
+      });
+
+      // Inspector sidebar tabs
+      document.querySelectorAll('.insp-tab').forEach(btn => {
+        btn.addEventListener('click', () => switchInspectorTab(btn.getAttribute('data-insp-tab')));
+      });
+
+      // Word Processor Ribbon: Heading selector
+      document.getElementById('fmt-heading').addEventListener('change', (e) => {
+        const val = e.target.value;
+        const prefixMap = { p: '', h1: '# ', h2: '## ', h3: '### ', quote: '> ' };
+        const prefix = prefixMap[val] ?? '';
+        applyRawBodyTransform(sel => {
+          const clean = (sel || 'Section Heading').replace(/^(#{1,3}|>)\s+/, '');
+          return `${prefix}${clean}`;
+        });
+        e.target.value = 'p';
+      });
+
+      // Word Processor Ribbon: Formatting buttons
+      document.querySelectorAll('.fmt-btn').forEach(btn => {
+        btn.addEventListener('click', () => handleFormatAction(btn.getAttribute('data-fmt')));
+      });
+
+      // Word Processor Ribbon: Insert buttons
+      document.querySelectorAll('.insert-btn').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const kind = btn.getAttribute('data-insert');
+          if (kind === 'toc') {
+            applyRawBodyTransform(() => '[[toc]]');
+          } else if (kind === 'footnote') {
+            const nextFn = Object.keys(state.parsed.footnotes || {}).length + 1;
+            applyRawBodyTransform(sel => `${sel || 'Statement'}[^${nextFn}]`);
+            state.parsed.body = `${state.parsed.body.trim()}\n\n[^${nextFn}]: Enter footnote citation or reference note here.`;
+            document.getElementById('raw-editor').value = serializeDocHop(state.parsed);
+            await refreshWorkspace(false);
+          } else if (kind === 'var') {
+            applyRawBodyTransform(sel => `{{${slugify(sel || 'field_name').replace(/-/g, '_')}}}`);
+          } else if (kind === 'lock') {
+            const lid = `clause-${Math.random().toString(16).slice(2, 6)}`;
+            applyRawBodyTransform(sel => `:::lock id="${lid}" by="Author" reason="Approved Read-Only Section"\n${sel || 'Locked terms that cannot be modified without triggering a tamper warning.'}\n:::`);
+          } else if (kind === 'comment') {
+            const nextCid = `c${state.parsed.comments.length + 1}`;
+            state.parsed.comments.push({
+              id: nextCid,
+              status: 'open',
+              quote: '',
+              messages: [{ at: new Date().toISOString().replace(/\.\d{3}Z$/, 'Z'), author: 'Reviewer', text: 'Please review this section.' }]
+            });
+            applyRawBodyTransform(sel => `${sel || 'Highlighted text'} [[@${nextCid}]]`);
+            state.parsed.body = parseDocHop(document.getElementById('raw-editor').value).body;
+            document.getElementById('raw-editor').value = serializeDocHop(state.parsed);
+            await refreshWorkspace(false);
+            switchInspectorTab('comments');
+          }
+        });
+      });
+
+      // Suggesting Mode toggle & Bulk Accept/Reject
+      document.getElementById('btn-toggle-suggesting').addEventListener('click', () => {
+        state.suggestingMode = !state.suggestingMode;
+        const dot = document.getElementById('suggesting-dot');
+        const label = document.getElementById('suggesting-label');
+        const hint = document.getElementById('suggesting-source-hint');
+        if (state.suggestingMode) {
+          dot.className = 'w-2 h-2 rounded-full bg-emerald-500 animate-pulse';
+          label.textContent = 'Suggesting';
+          label.className = 'text-emerald-700';
+          hint.classList.remove('hidden');
+          showToast('Suggesting Mode Enabled', 'Formatting & deletions now record CriticMarkup redlines.', 'info');
+        } else {
+          dot.className = 'w-2 h-2 rounded-full bg-slate-300';
+          label.textContent = 'Editing';
+          label.className = '';
+          hint.classList.add('hidden');
+        }
+      });
+
+      document.getElementById('btn-accept-all-changes').addEventListener('click', async () => {
+        state.parsed.body = resolveCriticChange(state.parsed.body, 'all', 'accept');
+        document.getElementById('raw-editor').value = serializeDocHop(state.parsed);
+        await refreshWorkspace(false);
+        showToast('All Changes Accepted', 'Merged all tracked insertions and deletions.', 'success');
+      });
+
+      document.getElementById('btn-reject-all-changes').addEventListener('click', async () => {
+        state.parsed.body = resolveCriticChange(state.parsed.body, 'all', 'reject');
+        document.getElementById('raw-editor').value = serializeDocHop(state.parsed);
+        await refreshWorkspace(false);
+        showToast('All Changes Rejected', 'Reverted all tracked insertions and deletions.', 'info');
+      });
+
+      // Table Builder Modal
+      document.getElementById('btn-open-table').addEventListener('click', () => {
+        const m = document.getElementById('table-modal');
+        m.classList.remove('hidden');
+        m.classList.add('flex');
+      });
+
+      document.getElementById('btn-confirm-table').addEventListener('click', () => {
+        const cols = Math.min(8, Math.max(1, parseInt(document.getElementById('tbl-cols').value, 10) || 3));
+        const rows = Math.min(20, Math.max(1, parseInt(document.getElementById('tbl-rows').value, 10) || 3));
+        const align = document.getElementById('tbl-align').value;
+
+        const header = `| ${Array.from({ length: cols }, (_, i) => `Column ${i + 1}`).join(' | ')} |`;
+        const sep = `| ${Array.from({ length: cols }, (_, i) => {
+          if (align === 'center') return ':---:';
+          if (align === 'right') return '---:';
+          if (align === 'mixed' && i === cols - 1) return '---:';
+          return ':---';
+        }).join(' | ')} |`;
+        const bodyRows = Array.from({ length: rows }, (_, r) =>
+          `| ${Array.from({ length: cols }, (_, c) => `Cell ${r + 1}.${c + 1}`).join(' | ')} |`
+        ).join('\n');
+
+        applyRawBodyTransform(() => `\n${header}\n${sep}\n${bodyRows}\n`);
+        document.getElementById('table-modal').classList.add('hidden');
+        document.getElementById('table-modal').classList.remove('flex');
+      });
+
+      // Fillable Template Variables Modal
+      document.getElementById('btn-open-vars').addEventListener('click', openVarsModal);
+      document.getElementById('btn-apply-vars').addEventListener('click', async () => {
+        let updatedBody = state.parsed.body;
+        let replacedCount = 0;
+        document.querySelectorAll('[data-var-input]').forEach(inp => {
+          const varName = inp.getAttribute('data-var-input');
+          const val = inp.value.trim();
+          if (val) {
+            const re = new RegExp(`\\{\\{${varName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\}\\}`, 'g');
+            updatedBody = updatedBody.replace(re, val);
+            replacedCount++;
+          }
+        });
+        if (replacedCount > 0) {
+          state.parsed.body = updatedBody;
+          document.getElementById('raw-editor').value = serializeDocHop(state.parsed);
+          await refreshWorkspace(false);
+          showToast('Fields Populated', `Filled ${replacedCount} template field(s) in document.`, 'success');
+        }
+        document.getElementById('vars-modal').classList.add('hidden');
+        document.getElementById('vars-modal').classList.remove('flex');
+      });
+
+      // Page Setup Modal
+      document.getElementById('btn-open-pagesetup').addEventListener('click', () => {
+        document.getElementById('prop-title').value = state.parsed.meta.title || '';
+        document.getElementById('prop-author').value = state.parsed.meta.author || '';
+        document.getElementById('prop-pagesize').value = (state.parsed.meta.page_size || 'A4').toLowerCase() === 'letter' ? 'Letter' : 'A4';
+        document.getElementById('prop-header').value = state.parsed.meta.header || '';
+        document.getElementById('prop-footer').value = state.parsed.meta.footer || 'Page {page} of {pages}';
+        const m = document.getElementById('pagesetup-modal');
+        m.classList.remove('hidden');
+        m.classList.add('flex');
+      });
+
+      document.getElementById('btn-save-pagesetup').addEventListener('click', async () => {
+        state.parsed.meta.title = document.getElementById('prop-title').value.trim() || 'Untitled Document';
+        state.parsed.meta.author = document.getElementById('prop-author').value.trim() || 'Author';
+        state.parsed.meta.page_size = document.getElementById('prop-pagesize').value;
+        state.parsed.meta.header = document.getElementById('prop-header').value.trim();
+        state.parsed.meta.footer = document.getElementById('prop-footer').value.trim();
+        document.getElementById('raw-editor').value = serializeDocHop(state.parsed);
+        await refreshWorkspace(false);
+        document.getElementById('pagesetup-modal').classList.add('hidden');
+        document.getElementById('pagesetup-modal').classList.remove('flex');
+        showToast('Page Setup Saved', `Configured ${state.parsed.meta.page_size} sheet properties.`, 'success');
+      });
+
+      // Toggle Page View & Serif Typography & Print
+      document.getElementById('btn-toggle-pageview').addEventListener('click', () => {
+        state.pageView = !state.pageView;
+        renderDocumentCanvas(state.parsed);
+      });
+
+      document.getElementById('btn-toggle-font').addEventListener('click', () => {
+        state.serifFont = !state.serifFont;
+        renderDocumentCanvas(state.parsed);
+      });
+
+      document.getElementById('btn-print-pdf').addEventListener('click', () => {
+        window.print();
+      });
+
+      // Add Comment Thread from Sidebar
+      document.getElementById('btn-add-comment').addEventListener('click', async () => {
+        const author = document.getElementById('new-comment-author').value.trim() || 'Reviewer';
+        const quote = document.getElementById('new-comment-quote').value.trim();
+        const text = document.getElementById('new-comment-text').value.trim();
+        if (!text) {
+          showToast('Comment Empty', 'Enter a comment note first.', 'warning');
+          return;
+        }
+        const cid = `c${state.parsed.comments.length + 1}`;
+        state.parsed.comments.push({
+          id: cid,
+          status: 'open',
+          quote,
+          messages: [{ at: new Date().toISOString().replace(/\.\d{3}Z$/, 'Z'), author, text }]
+        });
+        if (quote && state.parsed.body.includes(quote)) {
+          state.parsed.body = state.parsed.body.replace(quote, `${quote} [[@${cid}]]`);
+        } else {
+          state.parsed.body = `${state.parsed.body.trim()} [[@${cid}]]`;
+        }
+        document.getElementById('new-comment-quote').value = '';
+        document.getElementById('new-comment-text').value = '';
+        state.selectedCommentId = cid;
+        document.getElementById('raw-editor').value = serializeDocHop(state.parsed);
+        await refreshWorkspace(false);
+        showToast('Comment Added', `Linked inline anchor [[@${cid}]].`, 'success');
+      });
+
+      // Image Uploads (Ribbon & Sidebar)
+      ['image-upload-input', 'sidebar-image-input'].forEach(inputId => {
+        document.getElementById(inputId).addEventListener('change', async (e) => {
+          if (e.target.files && e.target.files[0]) {
+            await embedImageAsset(e.target.files[0]);
+            e.target.value = '';
+          }
+        });
+      });
+
+      // Samples Dropdown
+      const presetDropdown = document.getElementById('preset-dropdown');
+      document.getElementById('btn-preset-menu').addEventListener('click', (e) => {
+        e.stopPropagation();
+        presetDropdown.classList.toggle('hidden');
+      });
+      document.addEventListener('click', () => presetDropdown.classList.add('hidden'));
+
+      document.getElementById('btn-load-contract').addEventListener('click', async () => {
+        const h = await hydrateInitialHashes(SAMPLE_CONTRACT_DHOP);
+        await loadDocument(h, true);
+        showToast('Sample Loaded', 'Loaded Heritage Works Contract Agreement.', 'info');
+      });
+
+      document.getElementById('btn-load-blank').addEventListener('click', async () => {
+        const b = await hydrateInitialHashes(BLANK_DHOP);
+        await loadDocument(b, true);
+        showToast('New Document', 'Created blank A4 docHop envelope.', 'info');
+      });
+
+      // File Open & Global Drag/Drop (Supports both .dhop/.dhop.html docs and images!)
+      document.getElementById('file-input').addEventListener('change', (e) => {
+        if (e.target.files && e.target.files[0]) {
+          handleDroppedOrPickedFile(e.target.files[0]);
+          e.target.value = '';
+        }
+      });
+
+      const dropOverlay = document.getElementById('drop-overlay');
+      window.addEventListener('dragover', (e) => { e.preventDefault(); dropOverlay.classList.remove('hidden'); dropOverlay.classList.add('flex'); });
+      dropOverlay.addEventListener('dragleave', (e) => { if (e.target === dropOverlay) { dropOverlay.classList.add('hidden'); dropOverlay.classList.remove('flex'); } });
+      window.addEventListener('drop', (e) => {
+        e.preventDefault();
+        dropOverlay.classList.add('hidden');
+        dropOverlay.classList.remove('flex');
+        if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]) {
+          handleDroppedOrPickedFile(e.dataTransfer.files[0]);
+        }
+      });
+
+      // Copy Raw .dhop
+      document.getElementById('btn-copy-raw').addEventListener('click', () => {
+        const editor = document.getElementById('raw-editor');
+        const wasHidden = document.getElementById('pane-raw').classList.contains('hidden');
+        if (wasHidden) document.getElementById('pane-raw').classList.remove('hidden');
+        editor.select();
+        document.execCommand('copy');
+        if (wasHidden) document.getElementById('pane-raw').classList.add('hidden');
+        showToast('Copied', 'Raw .dhop text copied to clipboard.', 'success');
+      });
+
+      // Commit Modal
+      document.getElementById('btn-open-commit').addEventListener('click', () => {
+        const parsed = state.parsed;
+        const maxRev = parsed.logs.reduce((acc, l) => Math.max(acc, parseInt(l.rev, 10) || 0), 0);
+        document.getElementById('commit-next-rev').textContent = `rev: ${maxRev + 1}`;
+        document.getElementById('commit-preview-hash').textContent = state.liveHash;
+        document.getElementById('commit-status').value = parsed.meta.status || 'open-for-edit';
+
+        const lockStatusEl = document.getElementById('commit-lock-status');
+        const banner = document.getElementById('commit-validation-banner');
+        if (parsed.tamperedLockIds.size > 0) {
+          lockStatusEl.textContent = `Modified (${[...parsed.tamperedLockIds].join(', ')})`;
+          lockStatusEl.className = 'font-mono text-[11px] font-semibold text-red-600';
+          banner.className = 'rounded-xl p-3.5 text-xs border bg-red-50 border-red-200 text-red-900';
+          banner.textContent = 'Notice: A read-only locked section was edited. Committing signs a new baseline hash.';
+          banner.classList.remove('hidden');
+        } else {
+          lockStatusEl.textContent = `${parsed.lockedBlocks.length} Intact`;
+          lockStatusEl.className = 'font-mono text-[11px] font-semibold text-emerald-700';
+          banner.classList.add('hidden');
+        }
+
+        const m = document.getElementById('commit-modal');
+        m.classList.remove('hidden');
+        m.classList.add('flex');
+      });
+
+      document.getElementById('btn-commit-dhop').addEventListener('click', () => executeCommit('dhop'));
+      document.getElementById('btn-commit-html').addEventListener('click', () => executeCommit('html'));
+      document.getElementById('btn-commit-only').addEventListener('click', () => executeCommit('none'));
+
+      // Export JSON AST
+      document.getElementById('btn-export-json').addEventListener('click', () => {
+        downloadBlob(`${slugify(state.parsed.meta.title)}.json`, document.getElementById('ast-json-preview').textContent, 'application/json');
+        showToast('JSON Exported', 'Downloaded canonical docHop AST.', 'success');
+      });
+
+      // Universal Modal Close Buttons
+      document.querySelectorAll('[data-close-modal]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const m = document.getElementById(btn.getAttribute('data-close-modal'));
+          if (m) { m.classList.add('hidden'); m.classList.remove('flex'); }
+        });
+      });
+    });
+  </script>
+</body>
+</html>
