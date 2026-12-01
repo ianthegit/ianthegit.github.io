@@ -1,0 +1,1029 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Surfer's Safari — GPS Checkpoint Time Trial</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Leaflet CSS & JS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      overscroll-behavior: none;
+    }
+    .font-mono-timer {
+      font-family: 'JetBrains Mono', monospace;
+      font-variant-numeric: tabular-nums;
+    }
+    #map {
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+    }
+    /* Custom Leaflet marker badges */
+    .safari-marker {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 9999px;
+      font-weight: 800;
+      font-size: 12px;
+      color: #ffffff;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+      border: 2.5px solid #ffffff;
+      transition: transform 0.2s ease;
+    }
+    .safari-marker:hover {
+      transform: scale(1.1);
+    }
+    /* Smooth drawer transition */
+    .drawer-transition {
+      transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 h-screen w-screen overflow-hidden flex flex-col select-none">
+
+  <!-- Top HUD Bar -->
+  <header class="z-20 bg-slate-900/95 backdrop-blur-md border-b border-slate-800 px-3 py-2.5 sm:px-5 flex items-center justify-between gap-2 shadow-lg">
+    <div class="flex items-center gap-2.5 min-w-0">
+      <div class="w-9 h-9 rounded-xl bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center text-emerald-400 shrink-0">
+        <!-- Compass / Wave SVG -->
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="10"/>
+          <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/>
+        </svg>
+      </div>
+      <div class="min-w-0">
+        <h1 class="text-sm sm:text-base font-extrabold tracking-tight text-white truncate">Surfer's Safari</h1>
+        <div class="flex items-center gap-1.5 text-[11px] text-slate-400">
+          <span id="gps-dot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+          <span id="gps-status" class="truncate">Acquiring GPS...</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Live Timer & Progress -->
+    <div class="flex items-center gap-2 sm:gap-4 shrink-0">
+      <div class="text-right">
+        <div class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Checkpoints</div>
+        <div id="hud-progress" class="text-xs sm:text-sm font-bold text-emerald-400">0 / 3</div>
+      </div>
+      <div class="bg-slate-800/90 border border-slate-700 rounded-xl px-3 py-1.5 text-right min-w-[96px]">
+        <div class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Elapsed</div>
+        <div id="hud-timer" class="font-mono-timer text-sm sm:text-base font-bold text-white">00:00.0</div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Map Container -->
+  <main class="relative flex-1 w-full overflow-hidden">
+    <div id="map"></div>
+
+    <!-- Floating Toast Notification -->
+    <div id="toast-container" class="pointer-events-none fixed top-20 left-1/2 -translate-x-1/2 z-30 w-[92%] max-w-md flex flex-col gap-2 items-center"></div>
+
+    <!-- Floating Action Buttons (Right side) -->
+    <div class="absolute top-3 right-3 z-20 flex flex-col gap-2">
+      <button id="btn-center-me" title="Center on my location" class="p-3 rounded-xl bg-slate-900/90 hover:bg-slate-800 text-slate-100 border border-slate-700 shadow-lg backdrop-blur-md active:scale-95 transition">
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/>
+        </svg>
+      </button>
+      <button id="btn-fit-course" title="Fit entire course" class="p-3 rounded-xl bg-slate-900/90 hover:bg-slate-800 text-slate-100 border border-slate-700 shadow-lg backdrop-blur-md active:scale-95 transition">
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>
+        </svg>
+      </button>
+    </div>
+
+    <!-- Collapsible Bottom Drawer -->
+    <section id="bottom-drawer" class="drawer-transition absolute bottom-0 left-0 right-0 z-20 bg-slate-900/95 backdrop-blur-lg border-t border-slate-700/80 rounded-t-2xl shadow-2xl max-h-[78vh] flex flex-col">
+      <!-- Drawer Handle / Toggle Bar -->
+      <button id="drawer-toggle" class="w-full px-4 py-2.5 flex items-center justify-between border-b border-slate-800/80 cursor-pointer">
+        <div class="flex items-center gap-2">
+          <span class="w-8 h-1 rounded-full bg-slate-600 inline-block"></span>
+          <span id="drawer-summary" class="text-xs sm:text-sm font-semibold text-slate-200">Course &amp; Controls</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <span id="test-mode-badge" class="hidden text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40">Test Mode</span>
+          <svg id="drawer-chevron" xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-slate-400 transition-transform duration-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="18 15 12 9 6 15"/>
+          </svg>
+        </div>
+      </button>
+
+      <!-- Drawer Content -->
+      <div id="drawer-body" class="overflow-y-auto p-4 space-y-4">
+        <!-- Quick Controls Row -->
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="btn-start-manual" class="flex-1 min-w-[130px] py-2.5 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm shadow-md active:scale-95 transition">
+            Start Run
+          </button>
+          <button id="btn-reset-run" class="py-2.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-sm border border-slate-700 active:scale-95 transition">
+            Reset
+          </button>
+          <label class="flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-800/80 border border-slate-700 cursor-pointer text-xs font-semibold text-slate-200">
+            <input id="toggle-test-mode" type="checkbox" class="accent-amber-400 w-4 h-4 rounded" />
+            <span>Test / Simulate</span>
+          </label>
+        </div>
+
+        <!-- Test Mode Hint -->
+        <div id="test-mode-hint" class="hidden text-xs bg-amber-500/10 border border-amber-500/30 text-amber-200 rounded-xl p-3">
+          <strong>Test Mode Active:</strong> Tap any checkpoint marker on the map—or use the <em>Simulate</em> button next to a point below—to trigger arrival from your desk.
+        </div>
+
+        <!-- Checkpoints List -->
+        <div>
+          <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Course Checkpoints</h2>
+          <div id="checkpoint-list" class="space-y-2"></div>
+        </div>
+
+        <!-- CSV Loader Section -->
+        <div class="pt-2 border-t border-slate-800">
+          <div class="flex items-center justify-between mb-2">
+            <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400">Course CSV</h2>
+            <label class="text-xs font-semibold text-emerald-400 hover:text-emerald-300 cursor-pointer">
+              Upload .csv
+              <input id="csv-file-input" type="file" accept=".csv,text/csv" class="hidden" />
+            </label>
+          </div>
+          <textarea id="csv-textarea" rows="4" class="w-full rounded-xl bg-slate-950 border border-slate-800 p-2.5 text-[11px] font-mono text-slate-300 focus:outline-none focus:border-emerald-500" spellcheck="false"></textarea>
+          <div class="flex gap-2 mt-2">
+            <button id="btn-load-csv" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200 border border-slate-700">
+              Apply CSV
+            </button>
+            <button id="btn-default-csv" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-400 border border-slate-700">
+              Restore Suffolk Default
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Finish Card Modal (JPEG Preview & Share) -->
+  <div id="finish-modal" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full overflow-hidden shadow-2xl flex flex-col max-h-[92vh]">
+      <div class="px-4 py-3 border-b border-slate-800 flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-extrabold text-white">Safari Complete!</h3>
+          <p class="text-xs text-slate-400">Your shareable finish card is ready</p>
+        </div>
+        <button id="btn-close-modal" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+          </svg>
+        </button>
+      </div>
+
+      <div class="p-4 overflow-y-auto flex-1 flex flex-col items-center justify-center bg-slate-950/60">
+        <div id="jpeg-loading" class="text-xs text-slate-400 py-10">Generating finish card...</div>
+        <img id="jpeg-preview" alt="Surfer's Safari Finish Card" class="hidden w-full rounded-xl shadow-lg border border-slate-800" />
+      </div>
+
+      <div class="p-4 border-t border-slate-800 flex gap-2.5">
+        <a id="btn-download-jpeg" download="surfers-safari-finish.jpg" class="flex-1 py-2.5 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm text-center shadow-md cursor-pointer">
+          Download JPEG
+        </a>
+        <button id="btn-share-jpeg" class="flex-1 py-2.5 px-4 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-sm shadow-md">
+          Share
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. DEFAULT COURSE DATA (Suffolk, UK)
+    // =========================================================================
+    const DEFAULT_CSV = `id,name,lat,lng,type,radius_m
+start,Wilford Bridge (Melton),52.0942,1.3263,start,35
+cp1,Rendlesham Forest - Tangham Track,52.0875,1.4150,checkpoint,40
+cp2,Rendlesham Forest - UFO Trail Clearing,52.0960,1.4250,checkpoint,40
+cp3,Rendlesham Forest - Staverton Edge,52.0895,1.4020,checkpoint,40
+end,The Cherry Tree Inn (Woodbridge),52.0946,1.3106,end,35`;
+
+    const STORAGE_KEY = 'surfers_safari_state_v1';
+
+    // =========================================================================
+    // 2. APPLICATION STATE
+    // =========================================================================
+    let state = {
+      csvText: DEFAULT_CSV,
+      points: [],
+      status: 'idle', // 'idle' | 'running' | 'finished'
+      startTime: null,
+      visited: [], // Array of { id, name, lat, lng, type, timestamp, splitMs, elapsedMs }
+      testMode: false,
+      lastPosition: null, // { lat, lng, accuracy }
+      drawerOpen: true
+    };
+
+    let map = null;
+    let markersLayer = null;
+    let routeLine = null;
+    let userMarker = null;
+    let userAccuracyCircle = null;
+    let timerInterval = null;
+    let watchId = null;
+    let generatedBlob = null;
+
+    // =========================================================================
+    // 3. UTILITY FUNCTIONS
+    // =========================================================================
+    function showToast(message, tone = 'info') {
+      const container = document.getElementById('toast-container');
+      const colors = {
+        info: 'bg-slate-900/95 border-slate-700 text-slate-100',
+        success: 'bg-emerald-950/95 border-emerald-500/60 text-emerald-200',
+        warn: 'bg-amber-950/95 border-amber-500/60 text-amber-200',
+        error: 'bg-rose-950/95 border-rose-500/60 text-rose-200'
+      };
+      const el = document.createElement('div');
+      el.className = `px-4 py-2.5 rounded-xl border text-xs sm:text-sm font-semibold shadow-xl backdrop-blur-md transition-all duration-300 ${colors[tone] || colors.info}`;
+      el.textContent = message;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(-6px)';
+        setTimeout(() => el.remove(), 300);
+      }, 3200);
+    }
+
+    function formatDuration(ms) {
+      if (ms == null || ms < 0) return '00:00.0';
+      const totalSeconds = Math.floor(ms / 1000);
+      const tenths = Math.floor((ms % 1000) / 100);
+      const hrs = Math.floor(totalSeconds / 3600);
+      const mins = Math.floor((totalSeconds % 3600) / 60);
+      const secs = totalSeconds % 60;
+      const pad = (n) => String(n).padStart(2, '0');
+      if (hrs > 0) return `${hrs}:${pad(mins)}:${pad(secs)}.${tenths}`;
+      return `${pad(mins)}:${pad(secs)}.${tenths}`;
+    }
+
+    // Haversine distance in meters
+    function haversineMeters(lat1, lng1, lat2, lng2) {
+      const R = 6371000;
+      const toRad = (deg) => (deg * Math.PI) / 180;
+      const dLat = toRad(lat2 - lat1);
+      const dLng = toRad(lng2 - lng1);
+      const a =
+        Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+        Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
+        Math.sin(dLng / 2) * Math.sin(dLng / 2);
+      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    function parseCSV(text) {
+      const lines = text.trim().split(/\r?\n/).filter(Boolean);
+      if (lines.length < 2) throw new Error('CSV must include a header and at least 1 point.');
+      const headers = lines[0].split(',').map((h) => h.trim().toLowerCase());
+      const req = ['id', 'name', 'lat', 'lng', 'type'];
+      for (const col of req) {
+        if (!headers.includes(col)) throw new Error(`Missing required column: ${col}`);
+      }
+      const points = [];
+      for (let i = 1; i < lines.length; i++) {
+        const cols = lines[i].split(',').map((c) => c.trim());
+        if (cols.length < 5) continue;
+        const row = {};
+        headers.forEach((h, idx) => (row[h] = cols[idx] ?? ''));
+        const lat = parseFloat(row.lat);
+        const lng = parseFloat(row.lng);
+        const radius = parseFloat(row.radius_m) || 35;
+        if (Number.isNaN(lat) || Number.isNaN(lng)) continue;
+        points.push({
+          id: row.id,
+          name: row.name,
+          lat,
+          lng,
+          type: (row.type || 'checkpoint').toLowerCase(),
+          radius_m: radius
+        });
+      }
+      if (points.length === 0) throw new Error('No valid coordinate rows found.');
+      return points;
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          csvText: state.csvText,
+          status: state.status,
+          startTime: state.startTime,
+          visited: state.visited,
+          testMode: state.testMode
+        }));
+      } catch (e) {
+        console.warn('Could not save state:', e);
+      }
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return;
+        const saved = JSON.parse(raw);
+        if (saved.csvText) state.csvText = saved.csvText;
+        if (saved.status) state.status = saved.status;
+        if (saved.startTime) state.startTime = saved.startTime;
+        if (Array.isArray(saved.visited)) state.visited = saved.visited;
+        if (typeof saved.testMode === 'boolean') state.testMode = saved.testMode;
+      } catch (e) {
+        console.warn('Could not load saved state:', e);
+      }
+    }
+
+    // =========================================================================
+    // 4. MAP & RENDERING
+    // =========================================================================
+    function initMap() {
+      map = L.map('map', {
+        zoomControl: false,
+        attributionControl: true
+      }).setView([52.092, 1.37], 13);
+
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: '&copy; OpenStreetMap contributors'
+      }).addTo(map);
+
+      markersLayer = L.layerGroup().addTo(map);
+      routeLine = L.polyline([], {
+        color: '#34d399',
+        weight: 4,
+        opacity: 0.85,
+        dashArray: '8, 6'
+      }).addTo(map);
+    }
+
+    function renderMarkers() {
+      markersLayer.clearLayers();
+      const visitedIds = new Set(state.visited.map((v) => v.id));
+
+      state.points.forEach((pt, idx) => {
+        const isVisited = visitedIds.has(pt.id);
+        let bg = '#0ea5e9'; // checkpoint unvisited
+        let label = String(idx);
+
+        if (pt.type === 'start') {
+          bg = isVisited ? '#10b981' : '#22c55e';
+          label = 'S';
+        } else if (pt.type === 'end') {
+          bg = isVisited ? '#10b981' : '#f43f5e';
+          label = 'E';
+        } else if (isVisited) {
+          bg = '#10b981';
+          label = '✓';
+        }
+
+        const icon = L.divIcon({
+          className: '',
+          html: `<div class="safari-marker" style="width:32px;height:32px;background:${bg};">${label}</div>`,
+          iconSize: [32, 32],
+          iconAnchor: [16, 16]
+        });
+
+        const marker = L.marker([pt.lat, pt.lng], { icon }).addTo(markersLayer);
+
+        // Geofence circle
+        L.circle([pt.lat, pt.lng], {
+          radius: pt.radius_m,
+          color: bg,
+          fillColor: bg,
+          fillOpacity: 0.12,
+          weight: 1.5
+        }).addTo(markersLayer);
+
+        marker.on('click', () => {
+          if (state.testMode) {
+            handlePointArrival(pt, true);
+          } else {
+            marker.bindPopup(`<strong>${pt.name}</strong><br/><span class="text-xs">${pt.type.toUpperCase()} • ${pt.radius_m}m radius</span>`).openPopup();
+          }
+        });
+      });
+
+      // Update visited route line
+      const latLngs = state.visited.map((v) => [v.lat, v.lng]);
+      routeLine.setLatLngs(latLngs);
+    }
+
+    function fitCourse() {
+      if (!state.points.length) return;
+      const bounds = L.latLngBounds(state.points.map((p) => [p.lat, p.lng]));
+      map.fitBounds(bounds, { padding: [50, 50] });
+    }
+
+    function updateUserLocationOnMap(lat, lng, accuracy) {
+      if (!userMarker) {
+        userMarker = L.circleMarker([lat, lng], {
+          radius: 8,
+          fillColor: '#38bdf8',
+          color: '#ffffff',
+          weight: 3,
+          fillOpacity: 1
+        }).addTo(map);
+        userAccuracyCircle = L.circle([lat, lng], {
+          radius: accuracy || 20,
+          color: '#38bdf8',
+          fillColor: '#38bdf8',
+          fillOpacity: 0.15,
+          weight: 1
+        }).addTo(map);
+      } else {
+        userMarker.setLatLng([lat, lng]);
+        userAccuracyCircle.setLatLng([lat, lng]);
+        userAccuracyCircle.setRadius(accuracy || 20);
+      }
+    }
+
+    // =========================================================================
+    // 5. GAMEPLAY & GEOFENCING LOGIC
+    // =========================================================================
+    function getIntermediateCheckpoints() {
+      return state.points.filter((p) => p.type === 'checkpoint');
+    }
+
+    function getVisitedCheckpointCount() {
+      const cpIds = new Set(getIntermediateCheckpoints().map((p) => p.id));
+      return state.visited.filter((v) => cpIds.has(v.id)).length;
+    }
+
+    function startRun(triggerPoint = null) {
+      if (state.status === 'running') return;
+      const now = Date.now();
+      state.status = 'running';
+      state.startTime = now;
+      state.visited = [];
+
+      const startPt = triggerPoint || state.points.find((p) => p.type === 'start');
+      if (startPt) {
+        state.visited.push({
+          id: startPt.id,
+          name: startPt.name,
+          lat: startPt.lat,
+          lng: startPt.lng,
+          type: startPt.type,
+          timestamp: now,
+          splitMs: 0,
+          elapsedMs: 0
+        });
+      }
+
+      saveState();
+      startTimerLoop();
+      renderAll();
+      showToast('Safari started! Visit all checkpoints in any order.', 'success');
+    }
+
+    function resetRun() {
+      state.status = 'idle';
+      state.startTime = null;
+      state.visited = [];
+      stopTimerLoop();
+      document.getElementById('hud-timer').textContent = '00:00.0';
+      saveState();
+      renderAll();
+      showToast('Run reset.', 'info');
+    }
+
+    function handlePointArrival(pt, isSimulated = false) {
+      if (state.status === 'finished') {
+        showToast('Run already finished! Reset to play again.', 'info');
+        return;
+      }
+
+      // If idle and hitting start (or simulating start)
+      if (state.status === 'idle') {
+        if (pt.type === 'start') {
+          startRun(pt);
+        } else if (isSimulated) {
+          showToast('Start at Wilford Bridge (or click Start Run) first!', 'warn');
+        }
+        return;
+      }
+
+      // Already visited?
+      if (state.visited.some((v) => v.id === pt.id)) {
+        if (isSimulated) showToast(`${pt.name} already checked off.`, 'info');
+        return;
+      }
+
+      // Check if End point reached early
+      const totalCps = getIntermediateCheckpoints().length;
+      const visitedCps = getVisitedCheckpointCount();
+      if (pt.type === 'end' && visitedCps < totalCps) {
+        const remaining = totalCps - visitedCps;
+        showToast(`At Finish early! ${remaining} checkpoint${remaining > 1 ? 's' : ''} remaining.`, 'warn');
+        return;
+      }
+
+      // Record visit
+      const now = Date.now();
+      const prevTimestamp = state.visited.length > 0 ? state.visited[state.visited.length - 1].timestamp : state.startTime;
+      const splitMs = now - prevTimestamp;
+      const elapsedMs = now - state.startTime;
+
+      state.visited.push({
+        id: pt.id,
+        name: pt.name,
+        lat: pt.lat,
+        lng: pt.lng,
+        type: pt.type,
+        timestamp: now,
+        splitMs,
+        elapsedMs
+      });
+
+      if (pt.type === 'end') {
+        state.status = 'finished';
+        stopTimerLoop();
+        document.getElementById('hud-timer').textContent = formatDuration(elapsedMs);
+        saveState();
+        renderAll();
+        showToast(`Finish reached in ${formatDuration(elapsedMs)}!`, 'success');
+        openFinishModal();
+      } else {
+        saveState();
+        renderAll();
+        showToast(`Checked in: ${pt.name} (${formatDuration(splitMs)} split)`, 'success');
+      }
+    }
+
+    function checkGeofences(lat, lng) {
+      for (const pt of state.points) {
+        const dist = haversineMeters(lat, lng, pt.lat, pt.lng);
+        if (dist <= pt.radius_m) {
+          handlePointArrival(pt, false);
+        }
+      }
+    }
+
+    function startTimerLoop() {
+      stopTimerLoop();
+      timerInterval = setInterval(() => {
+        if (state.status === 'running' && state.startTime) {
+          document.getElementById('hud-timer').textContent = formatDuration(Date.now() - state.startTime);
+        }
+      }, 100);
+    }
+
+    function stopTimerLoop() {
+      if (timerInterval) {
+        clearInterval(timerInterval);
+        timerInterval = null;
+      }
+    }
+
+    // =========================================================================
+    // 6. GEOLOCATION WATCHER
+    // =========================================================================
+    function initGeolocation() {
+      const gpsDot = document.getElementById('gps-dot');
+      const gpsStatus = document.getElementById('gps-status');
+
+      if (!('geolocation' in navigator)) {
+        gpsDot.className = 'w-2 h-2 rounded-full bg-rose-500';
+        gpsStatus.textContent = 'GPS not supported';
+        return;
+      }
+
+      watchId = navigator.geolocation.watchPosition(
+        (pos) => {
+          const { latitude, longitude, accuracy } = pos.coords;
+          state.lastPosition = { lat: latitude, lng: longitude, accuracy };
+          gpsDot.className = 'w-2 h-2 rounded-full bg-emerald-400';
+          gpsStatus.textContent = `GPS ±${Math.round(accuracy)}m`;
+          updateUserLocationOnMap(latitude, longitude, accuracy);
+          checkGeofences(latitude, longitude);
+          renderCheckpointList();
+        },
+        (err) => {
+          gpsDot.className = 'w-2 h-2 rounded-full bg-amber-400';
+          gpsStatus.textContent = err.code === 1 ? 'GPS permission denied (use Test Mode)' : 'Waiting for GPS...';
+        },
+        {
+          enableHighAccuracy: true,
+          maximumAge: 3000,
+          timeout: 15000
+        }
+      );
+    }
+
+    // =========================================================================
+    // 7. UI RENDERING
+    // =========================================================================
+    function renderCheckpointList() {
+      const container = document.getElementById('checkpoint-list');
+      container.innerHTML = '';
+      const visitedMap = new Map(state.visited.map((v) => [v.id, v]));
+
+      state.points.forEach((pt) => {
+        const visit = visitedMap.get(pt.id);
+        let distText = '';
+        if (state.lastPosition) {
+          const d = Math.round(haversineMeters(state.lastPosition.lat, state.lastPosition.lng, pt.lat, pt.lng));
+          distText = d >= 1000 ? `${(d / 1000).toFixed(2)} km` : `${d} m`;
+        }
+
+        const badgeColors = {
+          start: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40',
+          checkpoint: visit ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' : 'bg-sky-500/20 text-sky-300 border-sky-500/40',
+          end: visit ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' : 'bg-rose-500/20 text-rose-300 border-rose-500/40'
+        };
+
+        const row = document.createElement('div');
+        row.className = 'flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-800/60 border border-slate-700/70';
+        row.innerHTML = `
+          <div class="min-w-0 flex-1">
+            <div class="flex items-center gap-2">
+              <span class="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded border ${badgeColors[pt.type] || badgeColors.checkpoint}">${pt.type}</span>
+              <span class="text-xs sm:text-sm font-semibold text-slate-100 truncate">${pt.name}</span>
+            </div>
+            <div class="text-[11px] text-slate-400 mt-0.5 flex items-center gap-2">
+              ${visit ? `<span class="text-emerald-400 font-semibold">✓ ${formatDuration(visit.elapsedMs)} (split ${formatDuration(visit.splitMs)})</span>` : `<span>Radius: ${pt.radius_m}m</span>`}
+              ${!visit && distText ? `<span>• ${distText} away</span>` : ''}
+            </div>
+          </div>
+          ${state.testMode && !visit ? `<button data-sim-id="${pt.id}" class="shrink-0 px-2.5 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 text-xs font-bold">Simulate</button>` : ''}
+        `;
+        container.appendChild(row);
+      });
+
+      container.querySelectorAll('[data-sim-id]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const pt = state.points.find((p) => p.id === btn.dataset.simId);
+          if (pt) handlePointArrival(pt, true);
+        });
+      });
+    }
+
+    function renderHUD() {
+      const totalCps = getIntermediateCheckpoints().length;
+      const visitedCps = getVisitedCheckpointCount();
+      document.getElementById('hud-progress').textContent = `${visitedCps} / ${totalCps}`;
+
+      const startBtn = document.getElementById('btn-start-manual');
+      if (state.status === 'running') {
+        startBtn.textContent = 'Running...';
+        startBtn.disabled = true;
+        startBtn.classList.add('opacity-60', 'cursor-not-allowed');
+      } else if (state.status === 'finished') {
+        startBtn.textContent = 'View Finish Card';
+        startBtn.disabled = false;
+        startBtn.classList.remove('opacity-60', 'cursor-not-allowed');
+      } else {
+        startBtn.textContent = 'Start Run';
+        startBtn.disabled = false;
+        startBtn.classList.remove('opacity-60', 'cursor-not-allowed');
+      }
+
+      document.getElementById('toggle-test-mode').checked = state.testMode;
+      document.getElementById('test-mode-badge').classList.toggle('hidden', !state.testMode);
+      document.getElementById('test-mode-hint').classList.toggle('hidden', !state.testMode);
+    }
+
+    function renderAll() {
+      renderHUD();
+      renderMarkers();
+      renderCheckpointList();
+    }
+
+    // =========================================================================
+    // 8. SHAREABLE JPEG FINISH CARD GENERATOR
+    // =========================================================================
+    function latLngToTileXY(lat, lng, zoom) {
+      const n = Math.pow(2, zoom);
+      const x = ((lng + 180) / 360) * n;
+      const latRad = (lat * Math.PI) / 180;
+      const y = ((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / Math.PI) / 2) * n;
+      return { x, y };
+    }
+
+    async function generateFinishJPEG() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 1080;
+      canvas.height = 1350;
+      const ctx = canvas.getContext('2d');
+
+      // Background
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      // Map viewport area on card
+      const mapBox = { x: 60, y: 180, w: 960, h: 640 };
+
+      // Compute bounds
+      const lats = state.points.map((p) => p.lat);
+      const lngs = state.points.map((p) => p.lng);
+      const minLat = Math.min(...lats);
+      const maxLat = Math.max(...lats);
+      const minLng = Math.min(...lngs);
+      const maxLng = Math.max(...lngs);
+      const centerLat = (minLat + maxLat) / 2;
+      const centerLng = (minLng + maxLng) / 2;
+      const zoom = 13;
+
+      const centerTile = latLngToTileXY(centerLat, centerLng, zoom);
+      const tileSize = 256;
+
+      // Helper to project lat/lng to canvas coordinates
+      const project = (lat, lng) => {
+        const t = latLngToTileXY(lat, lng, zoom);
+        const px = mapBox.x + mapBox.w / 2 + (t.x - centerTile.x) * tileSize;
+        const py = mapBox.y + mapBox.h / 2 + (t.y - centerTile.y) * tileSize;
+        return { x: px, y: py };
+      };
+
+      // Draw clipped map area
+      ctx.save();
+      ctx.beginPath();
+      ctx.roundRect(mapBox.x, mapBox.y, mapBox.w, mapBox.h, 28);
+      ctx.clip();
+
+      // Subtle topographic fallback grid
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(mapBox.x, mapBox.y, mapBox.w, mapBox.h);
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.12)';
+      ctx.lineWidth = 1;
+      for (let gx = mapBox.x; gx < mapBox.x + mapBox.w; gx += 48) {
+        ctx.beginPath(); ctx.moveTo(gx, mapBox.y); ctx.lineTo(gx, mapBox.y + mapBox.h); ctx.stroke();
+      }
+      for (let gy = mapBox.y; gy < mapBox.y + mapBox.h; gy += 48) {
+        ctx.beginPath(); ctx.moveTo(mapBox.x, gy); ctx.lineTo(mapBox.x + mapBox.w, gy); ctx.stroke();
+      }
+
+      // Attempt to draw OSM tiles with CORS
+      const startTileX = Math.floor(centerTile.x - mapBox.w / (2 * tileSize)) - 1;
+      const endTileX = Math.floor(centerTile.x + mapBox.w / (2 * tileSize)) + 1;
+      const startTileY = Math.floor(centerTile.y - mapBox.h / (2 * tileSize)) - 1;
+      const endTileY = Math.floor(centerTile.y + mapBox.h / (2 * tileSize)) + 1;
+
+      const tilePromises = [];
+      for (let tx = startTileX; tx <= endTileX; tx++) {
+        for (let ty = startTileY; ty <= endTileY; ty++) {
+          tilePromises.push(new Promise((resolve) => {
+            const img = new Image();
+            img.crossOrigin = 'anonymous';
+            img.onload = () => {
+              const dx = mapBox.x + mapBox.w / 2 + (tx - centerTile.x) * tileSize;
+              const dy = mapBox.y + mapBox.h / 2 + (ty - centerTile.y) * tileSize;
+              ctx.drawImage(img, dx, dy, tileSize, tileSize);
+              resolve();
+            };
+            img.onerror = () => resolve();
+            img.src = `https://tile.openstreetmap.org/${zoom}/${tx}/${ty}.png`;
+          }));
+        }
+      }
+      await Promise.all(tilePromises);
+
+      // Darken map slightly for contrast
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.25)';
+      ctx.fillRect(mapBox.x, mapBox.y, mapBox.w, mapBox.h);
+
+      // Draw visited route polyline
+      if (state.visited.length > 1) {
+        ctx.strokeStyle = '#34d399';
+        ctx.lineWidth = 6;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        state.visited.forEach((v, i) => {
+          const p = project(v.lat, v.lng);
+          if (i === 0) ctx.moveTo(p.x, p.y);
+          else ctx.lineTo(p.x, p.y);
+        });
+        ctx.stroke();
+      }
+
+      // Draw points
+      state.points.forEach((pt, idx) => {
+        const p = project(pt.lat, pt.lng);
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 16, 0, Math.PI * 2);
+        ctx.fillStyle = pt.type === 'start' ? '#22c55e' : pt.type === 'end' ? '#f43f5e' : '#0ea5e9';
+        ctx.fill();
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = '#ffffff';
+        ctx.stroke();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 16px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        const lbl = pt.type === 'start' ? 'S' : pt.type === 'end' ? 'E' : String(idx);
+        ctx.fillText(lbl, p.x, p.y);
+      });
+
+      ctx.restore();
+
+      // Header Text
+      ctx.fillStyle = '#34d399';
+      ctx.font = '800 26px Inter, sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText("SURFER'S SAFARI", 60, 82);
+
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '500 22px Inter, sans-serif';
+      ctx.fillText(new Date().toLocaleDateString('en-GB', { dateStyle: 'medium' }), 60, 120);
+
+      // Total Time Hero
+      const lastVisit = state.visited[state.visited.length - 1];
+      const totalMs = lastVisit ? lastVisit.elapsedMs : 0;
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '800 76px "JetBrains Mono", monospace';
+      ctx.fillText(formatDuration(totalMs), 60, 920);
+
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '600 22px Inter, sans-serif';
+      ctx.fillText('TOTAL COMPLETION TIME', 60, 958);
+
+      // Splits List
+      let y = 1020;
+      ctx.font = '600 22px Inter, sans-serif';
+      state.visited.forEach((v) => {
+        if (y > 1290) return;
+        ctx.fillStyle = '#e2e8f0';
+        ctx.textAlign = 'left';
+        ctx.fillText(`• ${v.name}`, 60, y);
+
+        ctx.fillStyle = '#34d399';
+        ctx.textAlign = 'right';
+        ctx.fillText(formatDuration(v.elapsedMs), 1020, y);
+        y += 42;
+      });
+
+      return new Promise((resolve) => {
+        canvas.toBlob((blob) => {
+          generatedBlob = blob;
+          resolve(canvas.toDataURL('image/jpeg', 0.92));
+        }, 'image/jpeg', 0.92);
+      });
+    }
+
+    async function openFinishModal() {
+      const modal = document.getElementById('finish-modal');
+      const loading = document.getElementById('jpeg-loading');
+      const preview = document.getElementById('jpeg-preview');
+      const downloadBtn = document.getElementById('btn-download-jpeg');
+
+      modal.classList.remove('hidden');
+      loading.classList.remove('hidden');
+      preview.classList.add('hidden');
+
+      try {
+        const dataUrl = await generateFinishJPEG();
+        preview.src = dataUrl;
+        downloadBtn.href = dataUrl;
+        loading.classList.add('hidden');
+        preview.classList.remove('hidden');
+      } catch (e) {
+        loading.textContent = 'Could not generate finish card.';
+        console.error(e);
+      }
+    }
+
+    // =========================================================================
+    // 9. EVENT LISTENERS & BOOTSTRAP
+    // =========================================================================
+    window.addEventListener('DOMContentLoaded', () => {
+      loadState();
+      try {
+        state.points = parseCSV(state.csvText);
+      } catch {
+        state.csvText = DEFAULT_CSV;
+        state.points = parseCSV(DEFAULT_CSV);
+      }
+
+      document.getElementById('csv-textarea').value = state.csvText;
+
+      initMap();
+      renderAll();
+      fitCourse();
+      initGeolocation();
+
+      if (state.status === 'running' && state.startTime) {
+        startTimerLoop();
+      } else if (state.status === 'finished' && state.visited.length) {
+        const last = state.visited[state.visited.length - 1];
+        document.getElementById('hud-timer').textContent = formatDuration(last.elapsedMs);
+      }
+
+      // Drawer toggle
+      const drawer = document.getElementById('bottom-drawer');
+      const chevron = document.getElementById('drawer-chevron');
+      document.getElementById('drawer-toggle').addEventListener('click', () => {
+        state.drawerOpen = !state.drawerOpen;
+        if (state.drawerOpen) {
+          drawer.style.transform = 'translateY(0)';
+          chevron.style.transform = 'rotate(0deg)';
+        } else {
+          drawer.style.transform = 'translateY(calc(100% - 44px))';
+          chevron.style.transform = 'rotate(180deg)';
+        }
+      });
+
+      // Controls
+      document.getElementById('btn-start-manual').addEventListener('click', () => {
+        if (state.status === 'finished') {
+          openFinishModal();
+        } else {
+          startRun();
+        }
+      });
+
+      document.getElementById('btn-reset-run').addEventListener('click', resetRun);
+
+      document.getElementById('toggle-test-mode').addEventListener('change', (e) => {
+        state.testMode = e.target.checked;
+        saveState();
+        renderAll();
+      });
+
+      document.getElementById('btn-center-me').addEventListener('click', () => {
+        if (state.lastPosition) {
+          map.setView([state.lastPosition.lat, state.lastPosition.lng], 15);
+        } else {
+          showToast('Waiting for GPS fix...', 'info');
+        }
+      });
+
+      document.getElementById('btn-fit-course').addEventListener('click', fitCourse);
+
+      // CSV Upload & Apply
+      document.getElementById('csv-file-input').addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          document.getElementById('csv-textarea').value = ev.target.result;
+          showToast('CSV loaded into editor. Click Apply CSV to use.', 'info');
+        };
+        reader.readAsText(file);
+      });
+
+      document.getElementById('btn-load-csv').addEventListener('click', () => {
+        try {
+          const text = document.getElementById('csv-textarea').value;
+          const pts = parseCSV(text);
+          state.csvText = text;
+          state.points = pts;
+          resetRun();
+          fitCourse();
+          showToast(`Loaded ${pts.length} course points!`, 'success');
+        } catch (err) {
+          showToast(err.message, 'error');
+        }
+      });
+
+      document.getElementById('btn-default-csv').addEventListener('click', () => {
+        document.getElementById('csv-textarea').value = DEFAULT_CSV;
+        state.csvText = DEFAULT_CSV;
+        state.points = parseCSV(DEFAULT_CSV);
+        resetRun();
+        fitCourse();
+        showToast('Restored Suffolk default course.', 'info');
+      });
+
+      // Modal close & Share
+      document.getElementById('btn-close-modal').addEventListener('click', () => {
+        document.getElementById('finish-modal').classList.add('hidden');
+      });
+
+      document.getElementById('btn-share-jpeg').addEventListener('click', async () => {
+        if (!generatedBlob) return;
+        const file = new File([generatedBlob], 'surfers-safari-finish.jpg', { type: 'image/jpeg' });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          try {
+            await navigator.share({
+              title: "Surfer's Safari Finish Card",
+              text: "Check out my Surfer's Safari time!",
+              files: [file]
+            });
+          } catch (err) {
+            if (err.name !== 'AbortError') showToast('Share cancelled or unavailable.', 'info');
+          }
+        } else {
+          showToast('Web Share not supported on this browser—use Download JPEG.', 'info');
+        }
+      });
+    });
+  </script>
+</body>
+</html>
