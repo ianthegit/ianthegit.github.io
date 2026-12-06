@@ -427,8 +427,8 @@ function isClosedPeriod(date) {
 // ============================================================================
 const DEG2RAD = Math.PI / 180;
 const J2000_MS = Date.UTC(2000, 0, 1, 12, 0, 0);
-const MSL_WOODBRIDGE = 2.18;
-const MSL_HAVEN = 2.15;
+const MSL_WOODBRIDGE = 2.25;
+const MSL_HAVEN = 2.20;
 const RIVERBED_FLOOR = 0.35;
 
 function normDeg(deg) {
@@ -483,9 +483,9 @@ function getAstroState(date) {
 
   // Equilibrium arguments V0 (degrees) at current UTC time
   const tau = 15 * hourUTC; // Solar hour angle (deg)
-  const V_M2 = tau + 2 * (h - s);
+  const V_M2 = 2 * tau + 2 * (h - s);
   const V_S2 = 2 * tau;
-  const V_N2 = tau + 2 * h - 3 * s + p;
+  const V_N2 = 2 * tau + 2 * h - 3 * s + p;
   const V_K2 = 2 * tau + 2 * h;
   const V_K1 = tau + h - 90;
   const V_O1 = tau + h - 2 * s + 90;
@@ -512,28 +512,28 @@ function getAstroState(date) {
 // Calibrated Harmonic Constants (H in metres, g in degrees UTC)
 // Woodbridge Tide Mill (River Deben)
 const CONSTANTS_WOODBRIDGE = {
-  M2:  { H: 1.24, g: 344 },
-  S2:  { H: 0.36, g: 30  },
-  N2:  { H: 0.23, g: 318 },
-  K2:  { H: 0.10, g: 30  },
+  M2:  { H: 1.38, g: 354 },
+  S2:  { H: 0.40, g: 40  },
+  N2:  { H: 0.26, g: 328 },
+  K2:  { H: 0.11, g: 40  },
   K1:  { H: 0.11, g: 128 },
   O1:  { H: 0.12, g: 292 },
-  M4:  { H: 0.11, g: 280 },
-  MS4: { H: 0.06, g: 325 },
-  M6:  { H: 0.04, g: 195 }
+  M4:  { H: 0.11, g: 300 },
+  MS4: { H: 0.06, g: 345 },
+  M6:  { H: 0.04, g: 225 }
 };
 
 // Woodbridge Haven (Entrance)
 const CONSTANTS_HAVEN = {
-  M2:  { H: 1.32, g: 323 },
-  S2:  { H: 0.38, g: 9   },
-  N2:  { H: 0.25, g: 297 },
-  K2:  { H: 0.10, g: 9   },
+  M2:  { H: 1.42, g: 333 },
+  S2:  { H: 0.42, g: 19  },
+  N2:  { H: 0.27, g: 307 },
+  K2:  { H: 0.11, g: 19  },
   K1:  { H: 0.11, g: 118 },
   O1:  { H: 0.12, g: 282 },
-  M4:  { H: 0.07, g: 245 },
-  MS4: { H: 0.04, g: 290 },
-  M6:  { H: 0.03, g: 160 }
+  M4:  { H: 0.07, g: 265 },
+  MS4: { H: 0.04, g: 310 },
+  M6:  { H: 0.03, g: 190 }
 };
 
 function getSurgeOffset() {
